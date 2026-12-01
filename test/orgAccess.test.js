@@ -3,7 +3,7 @@
  */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { checkOrgAccess, getCallerOrgs, getChangedLockedFields } = require('../src/middlewares/orgAccess');
+const { checkOrgAccess, getCallerOrgs, getChangedLockedFields, isOrgMember } = require('../src/middlewares/orgAccess');
 
 const ORG_A = {
     ORG_ID: 'aaaaaaaa-0000-0000-0000-00000000000a',
@@ -203,4 +203,12 @@ test('view settings routes are not available to members who are not admins', asy
 test('view settings routes are not available without a user', async () => {
     const req = { params: { orgName: ORG_A.ORG_HANDLE } };
     assert.equal((await check(req, { adminOnly: true, targetOrgRef: ORG_A.ORG_HANDLE })).allowed, false);
+});
+
+test('organization members are matched by any of their organizations', () => {
+    assert.equal(isOrgMember(sessionUser('choreo-org-a'), ORG_A), true);
+    assert.equal(isOrgMember({ userOrg: 'choreo-org-b', authorizedOrgs: ['choreo-org-a', 'choreo-org-b'] }, ORG_A), true);
+    assert.equal(isOrgMember(sessionUser('choreo-org-b'), ORG_A), false);
+    assert.equal(isOrgMember(undefined, ORG_A), false);
+    assert.equal(isOrgMember(sessionUser('choreo-org-a'), { ORG_ID: 'x' }), false);
 });

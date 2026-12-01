@@ -1573,7 +1573,7 @@ async function buildLlmsTxtTemplateContent(req, orgID, orgName, viewName, config
     const apiMetadataDao = require('../dao/apiMetadata');
     const viewId = await apiMetadataDao.getViewID(orgID, viewName);
     const allApiFlows = await apiFlowService.getAllAPIFlowsFromDB(orgID, viewId);
-    const allPublishedWorkflows = allApiFlows.filter(flow => flow.status === 'PUBLISHED');
+    const allPublishedWorkflows = allApiFlows.filter(flow => flow.status === 'PUBLISHED' && flow.visibility === 'PUBLIC');
     const publishedWorkflows = allPublishedWorkflows.filter(flow => flow.agentVisibility !== 'HIDDEN');
     const hiddenWorkflowCount = allPublishedWorkflows.length - publishedWorkflows.length;
 

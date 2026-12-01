@@ -119,6 +119,12 @@ const getActiveOrg = (user) => {
 const isAdmin = (user) => Boolean(user.isAdmin || user.isSuperAdmin);
 
 /**
+ * True when the session user is a member of the given organization row.
+ */
+const isOrgMember = (user, org) => Boolean(user && org && org.ORGANIZATION_IDENTIFIER)
+    && getCallerOrgs(user).has(org.ORGANIZATION_IDENTIFIER);
+
+/**
  * Resolve the organization in the request path for the signed-in user.
  *
  * @param {object}   options
@@ -204,5 +210,6 @@ module.exports = {
     checkOrgAccess,
     getCallerOrgs,
     getChangedLockedFields,
-    getTargetOrgRef
+    getTargetOrgRef,
+    isOrgMember
 };
