@@ -87,6 +87,7 @@ function enforceSecuirty(scope, routeOptions = {}) {
                 if (!(await authorizeOrgAccess(req, res, undefined, options))) {
                     return;
                 }
+                req[constants.USER_ID] = req.user[constants.USER_ID];
                 return next();
             }
             const token = accessTokenPresent(req);
