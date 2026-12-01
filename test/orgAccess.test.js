@@ -180,3 +180,27 @@ test('user organizations ignore empty and non-string values', () => {
     const orgs = getCallerOrgs({ userOrg: '', authorizedOrgs: ['choreo-org-a', null, 7] });
     assert.deepEqual([...orgs], ['choreo-org-a']);
 });
+
+test('view settings routes resolve the organization by name for its admin', async () => {
+    const user = sessionUser('choreo-org-a', { isAdmin: true });
+    const req = { params: { orgName: ORG_A.ORG_HANDLE }, user };
+    assert.equal((await check(req, { adminOnly: true, targetOrgRef: ORG_A.ORG_HANDLE })).allowed, true);
+});
+
+test('view settings routes are not available to an admin of another organization', async () => {
+    const user = sessionUser('choreo-org-b', { isAdmin: true });
+    const req = { params: { orgName: ORG_A.ORG_HANDLE }, user };
+    const decision = await check(req, { adminOnly: true, targetOrgRef: ORG_A.ORG_HANDLE });
+    assert.equal(decision.allowed, false);
+    assert.equal(decision.status, 403);
+});
+
+test('view settings routes are not available to members who are not admins', async () => {
+    const req = { params: { orgName: ORG_A.ORG_HANDLE }, user: sessionUser('choreo-org-a') };
+    assert.equal((await check(req, { adminOnly: true, targetOrgRef: ORG_A.ORG_HANDLE })).allowed, false);
+});
+
+test('view settings routes are not available without a user', async () => {
+    const req = { params: { orgName: ORG_A.ORG_HANDLE } };
+    assert.equal((await check(req, { adminOnly: true, targetOrgRef: ORG_A.ORG_HANDLE })).allowed, false);
+});

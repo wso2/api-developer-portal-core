@@ -80,17 +80,13 @@ function timingSafeCompare(a, b) {
 
 /**
  * For mutating /devportal routes: cookie-based sessions must send X-CSRF-Token
- * matching getSessionCsrfToken. Skips when auth matches non-browser paths used by
- * enforceSecurity (Bearer, API key, mTLS).
+ * matching getSessionCsrfToken. Requests without a session that use the
+ * non-browser paths of enforceSecurity (Bearer, API key, mTLS) are skipped;
+ * the route must verify those credentials.
  */
 function requireCsrfForMutatingApi(req, res, next) {
-    if (hasBearerAuthorization(req)) {
-        return next();
-    }
-    if (hasConfiguredApiKey(req)) {
-        return next();
-    }
-    if (hasMTLSClient(req)) {
+    const hasSession = typeof req.isAuthenticated === 'function' && req.isAuthenticated();
+    if (!hasSession && (hasBearerAuthorization(req) || hasConfiguredApiKey(req) || hasMTLSClient(req))) {
         return next();
     }
     const expected = getSessionCsrfToken(req);

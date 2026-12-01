@@ -129,12 +129,14 @@ const isAdmin = (user) => Boolean(user.isAdmin || user.isSuperAdmin);
  * @param {boolean}  [options.adminOnly]     route is for administrators; a session user must be
  *                                           an admin of the organization they are signed in to
  * @param {boolean}  [options.lockOrgIdentity] reject body changes to LOCKED_ORG_FIELDS
+ * @param {string}   [options.targetOrgRef]  organization reference for routes that name it
+ *                                           other than :orgId or :orgHandle
  * @param {Function} options.findOrgsByRef   async (ref) => org rows matching the ref on any
  *                                           identifying column (ORG_ID, ORG_HANDLE, ORG_NAME,
  *                                           ORGANIZATION_IDENTIFIER)
  * @returns {Promise<{allowed: boolean, status?: number, reason?: string, targetOrgRef?: string}>}
  */
-const checkOrgAccess = async ({ req, tokenClaims, orgClaimName, platformOnly, adminOnly, lockOrgIdentity, findOrgsByRef }) => {
+const checkOrgAccess = async ({ req, tokenClaims, orgClaimName, platformOnly, adminOnly, lockOrgIdentity, findOrgsByRef, targetOrgRef: orgRef }) => {
     const user = req.user;
 
     if (platformOnly) {
@@ -146,7 +148,7 @@ const checkOrgAccess = async ({ req, tokenClaims, orgClaimName, platformOnly, ad
         return { allowed: false, status: 403, reason: 'platform-only route' };
     }
 
-    const targetOrgRef = getTargetOrgRef(req);
+    const targetOrgRef = orgRef || getTargetOrgRef(req);
     if (adminOnly && user && !isAdmin(user)) {
         return { allowed: false, status: 403, reason: 'admin role required', targetOrgRef };
     }
