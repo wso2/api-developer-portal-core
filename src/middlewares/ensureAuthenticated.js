@@ -31,6 +31,7 @@ const axios = require('axios');
 const logger = require('../config/logger');
 const qs = require('qs');
 const { checkOrgAccess } = require('./orgAccess');
+const { findConfigUser } = require('../utils/configUsers');
 
 /*
  * Resolve the organization in the path for the signed-in user.
@@ -484,13 +485,9 @@ const validateBasicAuth = async (basicHeader) => {
 
     let valid = false;
     const base64Decoded = Buffer.from(basicHeader, 'base64').toString('utf-8');
-    const [username, password] = base64Decoded.split(':');
-    const users = config.defaultAuth?.users || [];
-    for (let user of users) {
-        if (username === user.username && password === user.password) {
-            valid = true;
-            break;
-        }
+    const separator = base64Decoded.indexOf(':');
+    if (separator > 0) {
+        valid = Boolean(findConfigUser(config, base64Decoded.slice(0, separator), base64Decoded.slice(separator + 1)));
     }
     return valid;
 }

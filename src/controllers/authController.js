@@ -31,6 +31,7 @@ const minimatch = require('minimatch');
 const { validationResult } = require('express-validator');
 const { renderGivenTemplate } = require('../utils/util');
 const { trackLoginTrigger, trackLogoutTrigger } = require('../utils/telemetry');
+const { findConfigUser } = require('../utils/configUsers');
 
 const filePrefix = config.pathToContent;
 
@@ -379,8 +380,7 @@ const handleLocalLogin = async (req, res) => {
         return res.redirect(`${baseUrl}/login?error=Username+and+password+are+required`);
     }
 
-    const users = config.defaultAuth?.users || [];
-    const matchedUser = users.find(u => u.username === username && u.password === password);
+    const matchedUser = findConfigUser(config, username, password);
 
     if (!matchedUser) {
         logger.warn('Local-auth login failed: invalid credentials', { orgName });
