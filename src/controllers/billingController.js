@@ -92,7 +92,8 @@ function mapStripeErrorMessage(err) {
 
 /**
  * POST /organizations/:orgId/monetization/checkout
- * Body: { applicationID, apiId, apiReferenceID, policyId, policyName }
+ * Body: { applicationID, apiId, policyId }. The API reference and plan name are read
+ * from the database.
  * Creates a PENDING DP_API_SUBSCRIPTION row + creates Stripe embedded checkout session.
  */
 async function createCheckoutSessionForSubscription(req, res) {
@@ -106,21 +107,13 @@ async function createCheckoutSessionForSubscription(req, res) {
     const {
       applicationID,
       apiId,
-      apiReferenceID,
       policyId,
-      policyName,
       sourcePage,
     } = req.body || {};
 
-    if (
-      !applicationID ||
-      !apiId ||
-      !apiReferenceID ||
-      !policyId ||
-      !policyName
-    ) {
+    if (!applicationID || !apiId || !policyId) {
       throw new BadRequestError(
-        "Missing required fields: applicationID, apiId, apiReferenceID, policyId, policyName",
+        "Missing required fields: applicationID, apiId, policyId",
       );
     }
 
@@ -131,9 +124,7 @@ async function createCheckoutSessionForSubscription(req, res) {
       returnBaseUrl,
       applicationID,
       apiId,
-      apiReferenceID,
       policyId,
-      policyName,
       sourcePage,
     });
 

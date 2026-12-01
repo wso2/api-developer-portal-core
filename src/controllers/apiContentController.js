@@ -281,35 +281,43 @@ const loadAPIContent = async (req, res) => {
             //check whether user has access to the API via control plane
             const isMCPFromRegistry = metaData.apiInfo?.apiType === constants.API_TYPE.MCP && !metaData.apiReferenceID;
             if (config.controlPlane?.enabled !== false && !isFederatedAPI && !isMCPFromRegistry) {
+                const sendUnauthorized = () => {
+                    if (!(req.user)) {
+                        logger.warn("User is not authorized to access the API or user session expired, hence redirecting to login page", {
+                            orgName: orgName,
+                            apiID: apiID
+                        });
+                        res.redirect(req.originalUrl.split("/api/")[0] + '/login');
+                        return;
+                    }
+                    const templateContent = {
+                        baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
+                        errorMessage: constants.ERROR_MESSAGE.UNAUTHORIZED_API,
+                        devportalMode: devportalMode,
+                        isFederatedAPI,
+                        profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
+                    };
+                    html = renderTemplate('../pages/error-page/page.hbs', "./src/defaultContent/" + 'layout/main.hbs', templateContent, true);
+                    res.send(html);
+                };
                 try {
                     apiDetail = await util.invokeApiRequest(req, 'GET', controlPlaneUrl + `/apis/${metaData.apiReferenceID}`, null, null);
                     if (!apiDetail) {
-                        let templateContent = {
-                            baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
-                            errorMessage: constants.ERROR_MESSAGE.UNAUTHORIZED_API,
-                            devportalMode: devportalMode,
-                            isFederatedAPI,
-                            profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
-                        }
-                        if (!(req.user)) {
-                            logger.warn("User is not authorized to access the API or user session expired, hence redirecting to login page", {
-                                orgName: orgName,
-                                apiID: apiID
-                            });
-                            res.redirect(req.originalUrl.split("/api/")[0] + '/login');
-                            return;
-                        } else {
-                            html = renderTemplate('../pages/error-page/page.hbs', "./src/defaultContent/" + 'layout/main.hbs', templateContent, true);
-                            res.send(html);
-                            return;
-                        }
+                        return sendUnauthorized();
                     }
                 } catch (error) {
-                    logger.warn("Error checking API authorization from control plane, proceeding without authorization check", {
+                    // Without an answer from the control plane, only public APIs are shown.
+                    const isPublicAPI = (metaData.apiInfo?.visibility || 'PUBLIC') === 'PUBLIC';
+                    logger.warn("Error checking API authorization from control plane", {
                         orgName: orgName,
                         apiID: apiID,
-                        error: error.message
+                        statusCode: error.statusCode,
+                        error: error.message,
+                        showingPublicAPI: isPublicAPI
                     });
+                    if (!isPublicAPI) {
+                        return sendUnauthorized();
+                    }
                 }
             } else {
                 logger.debug("Control plane is disabled, skipping API authorization check", {
