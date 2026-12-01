@@ -51,3 +51,65 @@ test('validateScripts still rejects a script that is not allowlisted', () => {
         'validateScripts must reject unknown script sources - otherwise this suite proves nothing'
     );
 });
+
+const assertRejected = (label, content) => assert.throws(
+    () => util.validateScripts(content),
+    (err) => err.statusCode === 400,
+    `expected a 400 for ${label}`
+);
+
+const assertPasses = (label, content) => assert.doesNotThrow(() => util.validateScripts(content), label);
+
+test('event handler attributes must be on the list', () => {
+    assertRejected('unlisted handler', '<img src=x onerror=alert(1)>');
+    assertRejected('upper case handler', '<IMG SRC=x ONERROR=alert(1)>');
+    assertRejected('svg handler', '<svg onload=alert(1)>');
+    assertPasses('listed handler', `<span onclick="closeModal('planModal-{{apiID}}')"></span>`);
+});
+
+test('event handlers are checked as rendered, without template comments and expressions', () => {
+    assertRejected('handler after an empty comment', '<img src=x {{!----}}onerror=alert(1)>');
+    assertRejected('handler after a comment', '<img src=x {{!-- x --}}onerror="alert(1)">');
+    assertRejected('handler name split by an expression', '<img src=x on{{x}}error=alert(1)>');
+    assertRejected('listed handler with a different expression', `<span onclick="closeModal('planModal-{{{apiID}}}')"></span>`);
+});
+
+test('script URLs are rejected in URL attributes', () => {
+    assertRejected('javascript href', '<a href="javascript:alert(1)">x</a>');
+    assertRejected('character reference in scheme', '<a href="jav&#x61;script:alert(1)">x</a>');
+    assertRejected('tab in scheme', '<a href="java\tscript:alert(1)">x</a>');
+    assertRejected('formaction', '<button formaction="javascript:alert(1)">x</button>');
+    assertRejected('html data URL', '<embed src="data:text/html;base64,AAAA">');
+    assertPasses('image data URL', '<img src="data:image/png;base64,AAAA">');
+    assertPasses('template URL', '<a href="{{baseUrl}}/apis">APIs</a>');
+});
+
+test('srcdoc, base and meta refresh are rejected', () => {
+    assertRejected('srcdoc', '<iframe srcdoc="x"></iframe>');
+    assertRejected('base', '<base href="https://example.com/">');
+    assertRejected('meta refresh', '<meta http-equiv="refresh" content="0;url=https://example.com">');
+});
+
+test('script tags are matched in every form', () => {
+    assertRejected('slash before attributes', '<script/src="https://evil.example.com/x.js"></script>');
+    assertRejected('unclosed', '<script src="https://evil.example.com/x.js">');
+    assertRejected('tag name built from expressions', '<scr{{x}}ipt>alert(1)</scr{{x}}ipt>');
+    assertRejected('tag name split by a comment', '<scr{{!}}ipt>alert(1)</scr{{!}}ipt>');
+});
+
+test('regular template markup is accepted', () => {
+    assertPasses('expressions and comments', '<a href="{{baseUrl}}/apis" class="{{#if active}}active{{/if}}">{{profile.firstName}}</a> {{!-- note --}}');
+    assertPasses('block helper inside a tag', '<option value="a" {{#if sel}}selected{{/if}}>A</option>');
+    assertPasses('text mentioning a handler', '<p>Use the onclick = handler docs</p>');
+});
+
+test('the console theme passes validateScripts', { skip: !process.env.CONSOLE_THEME_DIR && 'set CONSOLE_THEME_DIR to a console default-org-theme directory' }, () => {
+    const fs = require('fs');
+    const path = require('path');
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) return walk(full);
+        return entry.name.endsWith('.hbs') ? [full] : [];
+    });
+    assertAccepted(walk(process.env.CONSOLE_THEME_DIR), 'console theme templates');
+});
