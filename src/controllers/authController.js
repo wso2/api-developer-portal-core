@@ -306,7 +306,7 @@ const renderBillingPage = async (req, res) => {
             /* The same profile object every other page passes. This page used to build its
                own with a literal 'User' fallback, which is why a name appeared here and
                nowhere else - the difference was this fallback, not the page. */
-            profile: req.isAuthenticated() ? req.user : null,
+            profile: req.isAuthenticated() ? util.toTemplateProfile(req.user) : null,
             baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
             devportalMode: devportalMode,
             orgId: orgId,

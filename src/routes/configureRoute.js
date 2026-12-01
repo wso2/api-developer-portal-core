@@ -25,7 +25,7 @@ const requireAdmin = (req, res, next) => {
             errorMessage: "Access Denied",
             baseUrl,
             devportalMode: constants.API_TYPE.DEFAULT,
-            profile: req.user || null,
+            profile: util.toTemplateProfile(req.user),
             showApiWorkflowsNav: false,
         };
         const html = util.renderTemplate('../pages/error-page/page.hbs', './src/defaultContent/layout/main.hbs', templateContent, true);

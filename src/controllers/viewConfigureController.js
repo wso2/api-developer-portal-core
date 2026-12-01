@@ -21,7 +21,7 @@ const logger = require('../config/logger');
 const adminDao = require('../dao/admin');
 const apiMetadataDao = require('../dao/apiMetadata');
 const apiFlowService = require('../services/apiFlowService');
-const { renderGivenTemplate, loadLayoutFromAPI } = require('../utils/util');
+const { renderGivenTemplate, loadLayoutFromAPI, toTemplateProfile } = require('../utils/util');
 const { getSessionCsrfToken } = require('../middlewares/csrfProtection');
 const config = require(process.cwd() + '/config.json');
 const constants = require('../utils/constants');
@@ -81,7 +81,7 @@ const loadViewSettingsPage = async (req, res) => {
             templateContent.llmsConfig = llmsConfig;
             templateContent.llmsConfigContext = { orgID, viewName, csrfToken, baseUrl };
 
-            templateContent.profile = req.user;
+            templateContent.profile = toTemplateProfile(req.user);
         }
         const templateResponse = fs.readFileSync(completeTemplatePath, constants.CHARSET_UTF8);
         const dbLayout = orgID ? await loadLayoutFromAPI(orgID, viewName) : '';

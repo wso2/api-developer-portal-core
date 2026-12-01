@@ -16,7 +16,7 @@
  * under the License.
  */
 /* eslint-disable no-undef */
-const { renderTemplate, renderTemplateFromAPI, loadMarkdown, isAiDisabledForPortal } = require('../utils/util');
+const { renderTemplate, renderTemplateFromAPI, loadMarkdown, isAiDisabledForPortal, toTemplateProfile } = require('../utils/util');
 const config = require(process.cwd() + '/config.json');
 const logger = require('../config/logger');
 const { logUserAction } = require('../middlewares/auditLogger');
@@ -289,7 +289,7 @@ const loadAPIContent = async (req, res) => {
                             errorMessage: constants.ERROR_MESSAGE.UNAUTHORIZED_API,
                             devportalMode: devportalMode,
                             isFederatedAPI,
-                            profile: req.isAuthenticated() ? req.user : null,
+                            profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
                         }
                         if (!(req.user)) {
                             logger.warn("User is not authorized to access the API or user session expired, hence redirecting to login page", {
@@ -740,7 +740,7 @@ const loadDocument = async (req, res) => {
                         baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
                         baseDocUrl: baseDocUrl,
                         devportalMode: devportalMode,
-                        profile: req.isAuthenticated() ? req.user : null,
+                        profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
                     }
                     html = renderTemplate('../pages/error-page/page.hbs', "./src/defaultContent/" + 'layout/main.hbs', templateContent, true);
                     res.send(html);
@@ -955,7 +955,7 @@ const loadDocument = async (req, res) => {
                     baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
                     baseDocUrl: baseDocUrl,
                     errorMessage: constants.ERROR_MESSAGE.COMMON_ERROR_MESSAGE,
-                    profile: req.isAuthenticated() ? req.user : null,
+                    profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
                 }
                 logger.error('Failed to load api content', {
                     error: error.message,
@@ -970,7 +970,7 @@ const loadDocument = async (req, res) => {
             baseUrl: '/' + orgName + '/views/' + viewName,
             baseDocUrl: baseDocUrl,
             devportalMode: orgDetails.ORG_CONFIG?.devportalMode || constants.DEVPORTAL_MODE.DEFAULT,
-            profile: req.isAuthenticated() ? req.user : null,
+            profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
         }
         if (Number(error?.statusCode) === 401) {
             templateContent.errorMessage = constants.ERROR_MESSAGE.COMMON_AUTH_ERROR_MESSAGE;

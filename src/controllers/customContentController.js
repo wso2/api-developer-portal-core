@@ -16,7 +16,7 @@
  * under the License.
  */
 /* eslint-disable no-undef */
-const { renderTemplate, renderTemplateFromAPI, loadMarkdown } = require('../utils/util');
+const { renderTemplate, renderTemplateFromAPI, loadMarkdown, toTemplateProfile } = require('../utils/util');
 const config = require(process.cwd() + '/config.json');
 const { renderMarkdown } = require('../utils/sanitizer');
 const fs = require('fs');
@@ -120,7 +120,7 @@ const loadCustomContent = async (req, res) => {
                 errorMessage: isNotFound
                     ? constants.ERROR_MESSAGE.COMMON_PAGE_NOT_FOUND_ERROR_MESSAGE
                     : constants.ERROR_MESSAGE.COMMON_ERROR_MESSAGE,
-                profile: req.isAuthenticated() ? req.user : null,
+                profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
             }
             logger.error('Error while loading custom content', { 
                 orgName,
