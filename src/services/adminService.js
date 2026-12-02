@@ -36,6 +36,8 @@ const { invokeApiRequest } = require('../utils/util');
 const yaml = require('js-yaml');
 const { Sequelize } = require("sequelize");
 const { trackGenerateCredentials, trackSubscribeApi, trackUnsubscribeApi } = require('../utils/telemetry');
+const { createSubscriptionValidator, getRequestUserId } = require('./subscriptionValidation');
+const subscriptionValidator = createSubscriptionValidator({ adminDao, apiDao });
 
 const createOrganization = async (req, res) => {
     logger.info('Initiate organization creation...', req.body);
@@ -891,6 +893,15 @@ const createSubscription = async (req, res) => {
         ...req.body
     });
     try {
+        // Resolve the application, API and plan; the control-plane request uses the plan
+        // name and API reference from these records.
+        const { apiReferenceID, policyName } = await subscriptionValidator.resolveFreeSubscription({
+            orgID,
+            userID: getRequestUserId(req),
+            applicationID: req.body.applicationID,
+            apiID: req.body.apiId,
+            policyID: req.body.policyId,
+        });
         let isShared;
         let sharedApp = [];
         let nonSharedApp = [];
@@ -951,18 +962,18 @@ const createSubscription = async (req, res) => {
                 if (sharedApp.length > 0) {
                     isShared = true;
                     const response = await invokeApiRequest(req, 'POST', `${controlPlaneUrl}/subscriptions`, {}, {
-                        apiId: req.body.apiReferenceID,
+                        apiId: apiReferenceID,
                         applicationId: sharedApp[0].dataValues.CP_APP_REF,
-                        throttlingPolicy: req.body.policyName,
+                        throttlingPolicy: policyName,
                         ...(billingMetadata ? { billingMetadata } : {}),
                     });
                     await handleSubscribe(orgID, req.body.applicationID, sharedApp[0].dataValues.API_REF_ID, sharedApp[0].dataValues.SUBSCRIPTION_REF_ID, response, isShared, t);
                 } else if (nonSharedApp.length > 0) {
                     isShared = false;
                     const response = await invokeApiRequest(req, 'POST', `${controlPlaneUrl}/subscriptions`, {}, {
-                        apiId: req.body.apiReferenceID,
+                        apiId: apiReferenceID,
                         applicationId: nonSharedApp[0].dataValues.CP_APP_REF,
-                        throttlingPolicy: req.body.policyName,
+                        throttlingPolicy: policyName,
                         ...(billingMetadata ? { billingMetadata } : {}),
                     });
                     await handleSubscribe(orgID, req.body.applicationID, nonSharedApp[0].dataValues.API_REF_ID, nonSharedApp[0].dataValues.SUBSCRIPTION_REF_ID, response, isShared, t);
@@ -996,7 +1007,7 @@ const createSubscription = async (req, res) => {
                          * (update existing row) & a reference application in cp is created & a subscriptions for a different 
                          * API already exisits (create new row) **/
                         for (const subscription of response.list) {
-                            if (subscription.apiId === req.body.apiReferenceID) {
+                            if (subscription.apiId === apiReferenceID) {
                                 logger.info('Subscription already exists in control plane, updating database', {
                                     orgId: req.params?.orgId,
                                     apiId: req.params?.apiId,
@@ -1054,6 +1065,18 @@ const updateSubscription = async (req, res) => {
         ...req.body
     });
     try {
+        // Resolve the application, API and plan the same way as subscribing.
+        const { apiReferenceID, policyName } = await subscriptionValidator.resolveFreeSubscription({
+            orgID,
+            userID: getRequestUserId(req),
+            applicationID: req.body.applicationID,
+            apiID: req.body.apiId,
+            policyID: req.body.policyId,
+        });
+        const existing = await adminDao.getAppApiSubscription(orgID, req.body.applicationID, req.body.apiId);
+        if (!existing || existing.length === 0) {
+            throw new CustomError(404, 'Subscription not found', 'The application is not subscribed to this API.');
+        }
         await sequelize.transaction({
             timeout: 60000,
         }, async (t) => {
@@ -1066,16 +1089,11 @@ const updateSubscription = async (req, res) => {
                 if (app.length > 0) {
                     const cpAppRef = app[0].dataValues.CP_APP_REF;
                     let appAPIMapping;
-                    appAPIMapping = await adminDao.getApplicationAPIMapping(orgID, req.body.applicationID, req.body.apiReferenceID, cpAppRef, true);
+                    appAPIMapping = await adminDao.getApplicationAPIMapping(orgID, req.body.applicationID, apiReferenceID, cpAppRef, true);
                     if (!appAPIMapping.length > 0) {
-                        appAPIMapping = await adminDao.getApplicationAPIMapping(orgID, req.body.applicationID, req.body.apiReferenceID, cpAppRef, false);
+                        appAPIMapping = await adminDao.getApplicationAPIMapping(orgID, req.body.applicationID, apiReferenceID, cpAppRef, false);
                     }
                     if (appAPIMapping.length > 0) {
-                        let throttlingPolicy = "";
-                        const subscruibedPolicy = await apiDao.getSubscriptionPolicy(req.body.policyId, orgID);
-                        if (subscruibedPolicy) {
-                            throttlingPolicy = subscruibedPolicy.dataValues.POLICY_NAME;
-                        }
                         const subscriptionRefID = appAPIMapping[0].dataValues.SUBSCRIPTION_REF_ID;
 
                         const subscription = await adminDao.getAppApiSubscription(
@@ -1101,12 +1119,12 @@ const updateSubscription = async (req, res) => {
                         }
 
                         const response = await invokeApiRequest(req, 'PUT', `${controlPlaneUrl}/subscriptions/${subscriptionRefID}`, {}, {
-                            apiId: req.body.apiReferenceID,
+                            apiId: apiReferenceID,
                             applicationId: cpAppRef,
-                            requestedThrottlingPolicy: req.body.policyName,
+                            requestedThrottlingPolicy: policyName,
                             subscriptionId: subscriptionRefID,
                             status: status,
-                            throttlingPolicy: throttlingPolicy,
+                            throttlingPolicy: policyName,
                             ...(billingMetadata ? { billingMetadata } : {}),
                         });
                     }
@@ -1212,75 +1230,15 @@ const getAllSubscriptions = async (req, res) => {
     }
 }
 
+// Delete a subscription by id, using the same flow as unsubscribing.
 const deleteSubscription = async (req, res) => {
-    const orgID = req.params.orgId;
-    const subID = req.params.subscriptionId;
     logger.info('Initiate delete subscription...', {
-        orgId: orgID,
-        subId: subID
+        orgId: req.params.orgId,
+        subId: req.params.subscriptionId
     });
-    try {
-        const subscriptionPreTx = await adminDao.getSubscription(orgID, subID);
-
-        await sequelize.transaction({
-            timeout: 60000,
-        }, async (t) => {
-            const subscription = await adminDao.getSubscription(orgID, subID, t);
-
-            const subDeleteResponse = await adminDao.deleteSubscription(orgID, subID, t);
-            if (subDeleteResponse === 0) {
-                throw new Sequelize.EmptyResultError("Resource not found to delete");
-            } else {
-                //get subscription reference for control plane
-                const subIDList = await adminDao.getAPISubscriptionReference(orgID, subscription.dataValues.APP_ID, subscription.dataValues.REFERENCE_ID, t);
-                //delete subscription from control plane
-                for (const subscription of subIDList) {
-                    const subscriptionID = subscription.dataValues?.SUBSCRIPTION_REF_ID;
-                    await invokeApiRequest(req, 'DELETE', `${controlPlaneUrl}/subscriptions/${subscriptionID}`, {}, {})
-                    await adminDao.deleteAppKeyMapping(orgID, subDeleteResponse.APP_ID, subscriptionID, t);
-                }
-                res.status(200).send("Resouce Deleted Successfully");
-            }
-        });
-
-        if (
-            subscriptionPreTx &&
-            subscriptionPreTx.BILLING_SUBSCRIPTION_ID &&
-            subscriptionPreTx.PAYMENT_PROVIDER === "STRIPE" &&
-            subscriptionPreTx.PAYMENT_STATUS !== "CANCELED"
-        ) {
-            try {
-                logger.info("Canceling Stripe subscription after DP delete", {
-                    subId: subID,
-                    billingSubscriptionId: subscriptionPreTx.BILLING_SUBSCRIPTION_ID,
-                });
-                const monetizationService = require("./monetizationService");
-                await monetizationService.cancelStripeByBillingId(
-                    orgID,
-                    subscriptionPreTx.BILLING_SUBSCRIPTION_ID,
-                );
-                logger.info("Stripe subscription canceled successfully", {
-                    subId: subID,
-                });
-            } catch (stripeErr) {
-                logger.warn(
-                    "Failed to cancel Stripe subscription (continuing after delete)",
-                    {
-                        subId: subID,
-                        error: stripeErr.message,
-                    },
-                );
-            }
-        }
-    } catch (error) {
-        logger.error('Subscription deletion failed', {
-            error: error.message,
-            stack: error.stack,
-            orgId: req.params?.orgId,
-            subscriptionId: req.params?.subscriptionId
-        });
-        util.handleError(res, error);
-    }
+    return removeSubscription(req, res, req.params.orgId, {
+        subscriptionID: req.params.subscriptionId,
+    });
 }
 
 const createAppKeyMapping = async (req, res) => {
@@ -1797,16 +1755,32 @@ const getApplicationKeyMap = async (orgId, appId, userId) => {
 }
 
 const unsubscribeAPI = async (req, res) => {
-    const orgID = req.params.orgId;
     logger.info('Initiate unsubscribe from API...', {
-        orgId: orgID,
+        orgId: req.params.orgId,
         ...req.query
     });
+    return removeSubscription(req, res, req.params.orgId, {
+        applicationID: req.query.appID,
+        subscriptionID: req.query.subscriptionID,
+        fallbackApiReferenceID: req.query.apiReferenceID,
+    });
+}
+
+const removeSubscription = async (req, res, orgID, { applicationID, subscriptionID, fallbackApiReferenceID }) => {
     try {
-        const { appID, apiReferenceID, subscriptionID } = req.query;
+        // The control-plane API reference is read from the subscription's API. The
+        // apiReferenceID query parameter is used when that API no longer exists.
+        const { subscription, apiReferenceID: storedApiReferenceID } = await subscriptionValidator.requireOwnedSubscription({
+            orgID,
+            userID: getRequestUserId(req),
+            subscriptionID,
+            applicationID,
+        });
+        const appID = subscription.APP_ID;
+        const apiReferenceID = storedApiReferenceID || fallbackApiReferenceID;
 
         // Capture billing IDs before the transaction so we can cancel externally afterwards
-        const subscriptionPreTx = await adminDao.getSubscription(orgID, subscriptionID);
+        const subscriptionPreTx = subscription;
 
         await sequelize.transaction({
             timeout: 60000,
