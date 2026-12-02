@@ -513,6 +513,21 @@ const createAPISubscriptionPolicy = async (apiSubscriptionPolicies, apiID, t) =>
 };
 
 /**
+ * The link between an API and one of its subscription plans, or null when the API does
+ * not offer that plan.
+ */
+const getAPISubscriptionPolicyLink = async (apiID, policyID, t) => {
+  try {
+    return await APISubscriptionPolicy.findOne({
+      where: { API_ID: apiID, POLICY_ID: policyID },
+      transaction: t
+    });
+  } catch (error) {
+    throw new Sequelize.DatabaseError(error);
+  }
+};
+
+/**
  * Upsert a single API-policy-meter mapping
  */
 const upsertAPISubscriptionPolicyMeter = async (apiID, policyID, meterId, t) => {
@@ -1905,6 +1920,7 @@ module.exports = {
     createAPIMetadata,
     createAPISubscriptionPolicy,
     upsertAPISubscriptionPolicyMeter,
+    getAPISubscriptionPolicyLink,
     storeAPIFile,
     getAPIMetadata,
     getAllAPIMetadata,

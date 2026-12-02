@@ -45,6 +45,8 @@ class ForbiddenError extends CustomError {
 }
 
 const adminDao = require("../dao/admin");
+const apiDao = require("../dao/apiMetadata");
+const { isPaidPolicy } = require("./subscriptionValidation");
 const constants = require("../utils/constants");
 
 const stripeService = require("./stripeService");
@@ -70,11 +72,6 @@ const PAYMENT_STATUS = {
 /**
  * Returns true if the policy requires payment (BILLING_PLAN !== 'FREE').
  */
-function isPaidPolicy(policyRow) {
-  const billingPlan = policyRow?.BILLING_PLAN;
-  return String(billingPlan || "FREE").toUpperCase() !== "FREE";
-}
-
 function extractExternalPriceId(policyRow) {
   const metadata = policyRow?.PRICING_METADATA;
   if (!metadata) return null;
@@ -175,6 +172,12 @@ async function createCheckoutSession({
     );
     if (!policyRow)
       throw new NotFoundError(`Policy not found: policyId=${policyId}`);
+
+    // The plan must be one of the API's plans.
+    const offered = await apiDao.getAPISubscriptionPolicyLink(apiId, policyId, t);
+    if (!offered) {
+      throw new BadRequestError("This subscription plan is not offered for this API.");
+    }
 
     if (!isPaidPolicy(policyRow)) {
       throw new BadRequestError(

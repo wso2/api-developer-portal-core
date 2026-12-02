@@ -38,6 +38,8 @@ const { CustomError } = require('../utils/errors/customErrors');
 const { APIMetadata, APILabels } = require('../models/apiMetadata');
 const sequelize = require('../db/sequelize');
 const monetizationService = require('../services/monetizationService');
+const { createSubscriptionValidator, getRequestUserId } = require('../services/subscriptionValidation');
+const subscriptionValidator = createSubscriptionValidator({ adminDao, apiDao });
 
 // ***** POST / DELETE / PUT Functions ***** (Only work in production)
 
@@ -263,9 +265,13 @@ const generateAPIKeys = async (req, res) => {
         const sharedKeyMapping = await adminDao.getApplicationAPIMapping(orgID, requestBody.devportalAppId, apiID, cpAppID, true);
 
         const dpApiId = await apiDao.getApiIdByReferenceId(orgID, apiID);
-        // Look up existing DP subscription billing data (set during Stripe checkout activation)
-        const dpSubscription = dpApiId ? await adminDao.getAppApiSubscription(orgID, requestBody.devportalAppId, dpApiId) : null;
-        const dpSub = dpSubscription?.length > 0 ? dpSubscription[0] : null;
+        // Resolve the plan from the application's subscription to this API.
+        const { subscription: dpSub, policyName: subscriptionPlan } = await subscriptionValidator.resolveKeyGenerationPlan({
+            orgID,
+            userID: getRequestUserId(req),
+            applicationID: requestBody.devportalAppId,
+            apiID: dpApiId,
+        });
         const billingData =
             dpSub &&
             dpSub.PAYMENT_PROVIDER === 'STRIPE' &&
@@ -278,7 +284,7 @@ const generateAPIKeys = async (req, res) => {
             const cpApp = await adminService.createCPApplication(req, requestBody.devportalAppId);
             cpAppID = cpApp.applicationId;
 
-            const apiSubscription = await adminService.createCPSubscription(req, apiID, cpAppID, requestBody.subscriptionPlan, billingData);
+            const apiSubscription = await adminService.createCPSubscription(req, apiID, cpAppID, subscriptionPlan, billingData);
 
             const appKeyMappping = {
                 orgID: orgID,
@@ -294,7 +300,7 @@ const generateAPIKeys = async (req, res) => {
             });
 
         } else if (!(nonSharedKeyMapping[0]?.dataValues.SUBSCRIPTION_REF_ID || sharedKeyMapping[0]?.dataValues.SUBSCRIPTION_REF_ID)) {
-            const apiSubscription = await adminService.createCPSubscription(req, apiID, cpAppID, requestBody.subscriptionPlan, billingData);
+            const apiSubscription = await adminService.createCPSubscription(req, apiID, cpAppID, subscriptionPlan, billingData);
             const appKeyMappping = {
                 orgID: orgID,
                 appID: requestBody.devportalAppId,
