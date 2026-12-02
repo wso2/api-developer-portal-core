@@ -1182,13 +1182,13 @@ const getSubscription = async (req, res) => {
     const orgID = req.params.orgId;
     const subID = req.params.subscriptionId;
     try {
-        const subscription = await adminDao.getSubscription(orgID, subID);
-        // Create response object
-        if (subscription) {
-            res.status(200).send(new SubscriptionDTO(subscription.dataValues));
-        } else {
-            throw new CustomError(404, "Records Not Found", 'Subscriptions not found');
-        }
+        // Only subscriptions of the user's applications are returned.
+        const { subscription } = await subscriptionValidator.requireOwnedSubscription({
+            orgID,
+            userID: getRequestUserId(req),
+            subscriptionID: subID,
+        });
+        res.status(200).send(new SubscriptionDTO(subscription.dataValues));
     } catch (error) {
         logger.error('Subscription retrieval failed', {
             error: error.message,
@@ -1206,7 +1206,13 @@ const getAllSubscriptions = async (req, res) => {
     const appID = req.query.appId ? req.query.appId : "";
     const apiID = req.query.apiId ? req.query.apiId : "";
     try {
-        const subscriptions = await adminDao.getSubscriptions(orgID, appID, apiID);
+        // Subscriptions of the user's applications, narrowed by appId and apiId when given.
+        const subscriptions = await subscriptionValidator.listOwnedSubscriptions({
+            orgID,
+            userID: getRequestUserId(req),
+            applicationID: appID,
+            apiID,
+        });
         let subList = [];
         // Create response object
         if (subscriptions.length > 0) {
