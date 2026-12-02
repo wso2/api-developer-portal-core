@@ -1064,6 +1064,7 @@ const updateBillingFields = async (orgID, subID, fields, t) => {
         if (fields.PAYMENT_PROVIDER !== undefined) updateData.PAYMENT_PROVIDER = fields.PAYMENT_PROVIDER;
         if (fields.PAYMENT_STATUS !== undefined) updateData.PAYMENT_STATUS = fields.PAYMENT_STATUS;
         if (fields.CHECKOUT_SESSION_ID !== undefined) updateData.CHECKOUT_SESSION_ID = fields.CHECKOUT_SESSION_ID;
+        if (fields.POLICY_ID !== undefined) updateData.POLICY_ID = fields.POLICY_ID;
         if (Object.keys(updateData).length === 0) {
             throw new Sequelize.ValidationError('No billing fields provided for update');
         }

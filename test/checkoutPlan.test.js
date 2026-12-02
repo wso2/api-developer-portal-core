@@ -1,6 +1,7 @@
 /*
  * Paid checkout: the plan must be offered on the API, and the API reference and plan
- * name sent on to the control plane come from the database.
+ * name sent on to the control plane come from the database. Registration subscribes to
+ * the plan that was paid for.
  * monetizationService is loaded with stubbed DAOs, Stripe and database.
  */
 const { test, beforeEach } = require('node:test');
@@ -25,7 +26,10 @@ const OFFERED = new Set(['api-basic:cheap', 'api-premium:premium']);
 let checkoutRequests;
 let createdRows;
 let cpRequests;
-beforeEach(() => { checkoutRequests = []; createdRows = []; cpRequests = []; });
+let billingUpdates;
+// Plan on the subscription row; the paid session is for 'cheap'.
+let rowPolicyId;
+beforeEach(() => { checkoutRequests = []; createdRows = []; cpRequests = []; billingUpdates = []; rowPolicyId = 'cheap'; });
 
 const stubs = {
     'db/sequelize': { transaction: async (fn) => fn({}) },
@@ -36,9 +40,9 @@ const stubs = {
         getApplication: async (orgId, appId, userId) => (appId === 'app-1' && userId === 'alice' ? { APP_ID: appId, CREATED_BY: userId } : null),
         findSubscriptionByUniqueKey: async () => null,
         createSubscription: async (orgId, values) => { createdRows.push(values); return { SUB_ID: 'sub-1' }; },
-        updateBillingFields: async () => 1,
+        updateBillingFields: async (orgId, subId, fields) => { billingUpdates.push(fields); return 1; },
         getSubscription: async (orgId, subId) => (subId === 'sub-1'
-            ? { SUB_ID: 'sub-1', APP_ID: 'app-1', API_ID: 'api-basic', POLICY_ID: 'cheap', PAYMENT_STATUS: 'PENDING', CHECKOUT_SESSION_ID: 'cs-1' }
+            ? { SUB_ID: 'sub-1', APP_ID: 'app-1', API_ID: 'api-basic', POLICY_ID: rowPolicyId, PAYMENT_STATUS: 'PENDING', CHECKOUT_SESSION_ID: 'cs-1' }
             : null),
         getApplicationKeyMapping: async (orgId, appId, shared) => (shared ? [] : [{ dataValues: { CP_APP_REF: 'cp-app-1' } }]),
         getApplicationAPIMapping: async () => [],
@@ -52,7 +56,7 @@ const stubs = {
         createCheckoutSession: async (request) => { checkoutRequests.push(request); return { id: 'cs-1', client_secret: 'secret' }; },
         retrieveCheckoutSession: async () => ({
             id: 'cs-1', payment_status: 'paid', customer: 'cus-1', subscription: 'stripe-sub-1',
-            metadata: { dpSubId: 'sub-1', applicationID: 'app-1', apiReferenceID: 'ref-premium', policyId: 'premium', policyName: 'Premium' },
+            metadata: { dpSubId: 'sub-1', applicationID: 'app-1', apiReferenceID: 'ref-premium', policyId: 'cheap', policyName: 'Premium' },
         }),
     },
     'services/orgBillingKeyService': { getDecryptedStripeKeysForOrg: async () => ({ secretKey: 'sk', publishableKey: 'pk' }) },
@@ -100,10 +104,19 @@ test('checkout requires an application owned by the caller', async () => {
     assert.equal(checkoutRequests.length, 0);
 });
 
-test('registration subscribes in the control plane to the API and plan of the subscription row', async () => {
+test('registration subscribes in the control plane to the API of the subscription row', async () => {
     await monetizationService.registerCheckoutSession({ orgId: ORG, checkoutSessionId: 'cs-1', user, req: {} });
     const subscribe = cpRequests.find((r) => r.method === 'POST');
     assert.ok(subscribe, 'expected a control plane subscription');
     assert.equal(subscribe.body.apiId, 'ref-basic');
     assert.equal(subscribe.body.throttlingPolicy, 'Cheap');
+});
+
+test('registration subscribes to the paid plan when the row plan changed during checkout', async () => {
+    rowPolicyId = 'premium';
+    await monetizationService.registerCheckoutSession({ orgId: ORG, checkoutSessionId: 'cs-1', user, req: {} });
+    const subscribe = cpRequests.find((r) => r.method === 'POST');
+    assert.ok(subscribe, 'expected a control plane subscription');
+    assert.equal(subscribe.body.throttlingPolicy, 'Cheap');
+    assert.equal(billingUpdates.at(-1).POLICY_ID, 'cheap');
 });

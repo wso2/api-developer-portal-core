@@ -78,10 +78,14 @@ test('script URLs are rejected in URL attributes', () => {
     assertRejected('javascript href', '<a href="javascript:alert(1)">x</a>');
     assertRejected('character reference in scheme', '<a href="jav&#x61;script:alert(1)">x</a>');
     assertRejected('tab in scheme', '<a href="java\tscript:alert(1)">x</a>');
+    assertPasses('out-of-range character references', '<a href="&#x110000;&#99999999999;&#xD800;&#0;.html">x</a>');
     assertRejected('formaction', '<button formaction="javascript:alert(1)">x</button>');
     assertRejected('html data URL', '<embed src="data:text/html;base64,AAAA">');
     assertPasses('image data URL', '<img src="data:image/png;base64,AAAA">');
     assertPasses('template URL', '<a href="{{baseUrl}}/apis">APIs</a>');
+    assertPasses('relative link starting with a scheme name', '<a href="javascript-guide.html">Guide</a><a href="vbscript-notes.html">Notes</a>');
+    assertRejected('colon from an expression', '<a href="javascript{{x}}alert(1)">x</a>');
+    assertRejected('colon after a template comment', '<a href="javascript{{!----}}:alert(1)">x</a>');
 });
 
 test('srcdoc, base and meta refresh are rejected', () => {
@@ -95,11 +99,22 @@ test('script tags are matched in every form', () => {
     assertRejected('unclosed', '<script src="https://evil.example.com/x.js">');
     assertRejected('tag name built from expressions', '<scr{{x}}ipt>alert(1)</scr{{x}}ipt>');
     assertRejected('tag name split by a comment', '<scr{{!}}ipt>alert(1)</scr{{!}}ipt>');
+    assertRejected('tag name from block alternatives', '<scr{{#if a}}ipt{{else}}x{{/if}} src="https://evil.example.com/x.js"></script>');
+    assertRejected('tag name from a block', '<{{#if a}}base{{/if}} href="https://example.com/">');
 });
 
 test('regular template markup is accepted', () => {
     assertPasses('expressions and comments', '<a href="{{baseUrl}}/apis" class="{{#if active}}active{{/if}}">{{profile.firstName}}</a> {{!-- note --}}');
     assertPasses('block helper inside a tag', '<option value="a" {{#if sel}}selected{{/if}}>A</option>');
+    assertPasses('block helper around whole attributes', '<div {{#if a}}class="x" id="y"{{/if}}></div>');
+    assertPasses('block helper alternatives', '<input {{#if a}}checked{{else if b}}disabled{{else}}readonly{{/if}}>');
+});
+
+test('attribute names built from template expressions are rejected', () => {
+    assertRejected('name split by block alternatives', '<iframe sr{{#if a}}cdoc{{else}}x{{/if}}="x"></iframe>');
+    assertRejected('name joined across blocks', '<a {{#if a}}hr{{/if}}{{#if b}}ef{{/if}}="javascript:alert(1)">x</a>');
+    assertRejected('name joined with an expression', '<img src=x o{{handler}}=alert(1)>');
+    assertRejected('nested blocks', '<a {{#if a}}{{#if b}}hr{{/if}}ef{{/if}}="javascript:alert(1)">x</a>');
     assertPasses('text mentioning a handler', '<p>Use the onclick = handler docs</p>');
 });
 
