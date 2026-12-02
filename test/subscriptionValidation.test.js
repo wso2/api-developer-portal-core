@@ -71,7 +71,12 @@ test('a plan id that does not exist is rejected', async () => {
     await assert.rejects(subscribe(makeValidator(), { policyID: MISSING }), { statusCode: 400 });
 });
 
-test('a plan id that is not a uuid is rejected before reaching the database', async () => {
+test('a missing or empty plan id is rejected', async () => {
+    await assert.rejects(subscribe(makeValidator(), { policyID: undefined }), { statusCode: 400 });
+    await assert.rejects(subscribe(makeValidator(), { policyID: ' ' }), { statusCode: 400 });
+});
+
+test('a plan name in place of a plan id is rejected', async () => {
     await assert.rejects(subscribe(makeValidator(), { policyID: 'Gold' }), { statusCode: 400 });
 });
 

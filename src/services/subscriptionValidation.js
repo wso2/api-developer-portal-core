@@ -31,9 +31,7 @@
 const { CustomError } = require('../utils/errors/customErrors');
 const constants = require('../utils/constants');
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const isUuid = (value) => typeof value === 'string' && UUID_PATTERN.test(value);
+const isId = (value) => typeof value === 'string' && value.trim() !== '';
 
 /* A plan is paid unless its billing plan is FREE. Matches what checkout accepts, so every
    plan can be taken through exactly one of the two flows. */
@@ -61,7 +59,7 @@ function createSubscriptionValidator({ adminDao, apiDao }) {
 
     /* The application must exist in the organization and have been created by the user. */
     async function requireOwnedApplication(orgID, applicationID, userID) {
-        if (!isUuid(applicationID)) {
+        if (!isId(applicationID)) {
             throw badRequest('Invalid application', 'A valid application id is required.');
         }
         const application = userID ? await adminDao.getApplication(orgID, applicationID, userID) : null;
@@ -73,10 +71,10 @@ function createSubscriptionValidator({ adminDao, apiDao }) {
 
     /* The API must exist in the organization and the plan must be one the API offers. */
     async function requireApiPlan(orgID, apiID, policyID, t) {
-        if (!isUuid(apiID)) {
+        if (!isId(apiID)) {
             throw badRequest('Invalid API', 'A valid API id is required.');
         }
-        if (!isUuid(policyID)) {
+        if (!isId(policyID)) {
             throw badRequest('Invalid subscription plan', 'A valid subscription plan id is required.');
         }
         const api = await adminDao.getAPIById(orgID, apiID, t);
@@ -111,7 +109,7 @@ function createSubscriptionValidator({ adminDao, apiDao }) {
     /* The subscription must exist and belong to one of the user's applications. When
        applicationID is given, the subscription must belong to that application. */
     async function requireOwnedSubscription({ orgID, userID, subscriptionID, applicationID, t }) {
-        if (!isUuid(subscriptionID)) {
+        if (!isId(subscriptionID)) {
             throw badRequest('Invalid subscription', 'A valid subscription id is required.');
         }
         const subscription = await adminDao.getSubscription(orgID, subscriptionID, t);
