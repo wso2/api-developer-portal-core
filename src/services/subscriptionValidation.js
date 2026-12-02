@@ -121,6 +121,23 @@ function createSubscriptionValidator({ adminDao, apiDao }) {
         return { subscription, api, apiReferenceID: api ? getApiReferenceId(api) : null };
     }
 
+    /* Subscriptions of the user's applications. applicationID narrows the list to one
+       application (which must be the user's), apiID to one API. */
+    async function listOwnedSubscriptions({ orgID, userID, applicationID, apiID }) {
+        let applicationIDs;
+        if (applicationID) {
+            await requireOwnedApplication(orgID, applicationID, userID);
+            applicationIDs = [applicationID];
+        } else {
+            const applications = userID ? await adminDao.getApplications(orgID, userID) : [];
+            applicationIDs = (applications || []).map((application) => application.APP_ID);
+        }
+        if (applicationIDs.length === 0) {
+            return [];
+        }
+        return await adminDao.getSubscriptionsForApplications(orgID, applicationIDs, apiID || null) || [];
+    }
+
     /* Key generation subscribes the application in the control plane, on the plan of the
        application's active subscription to the API. A paid plan needs an active payment. */
     async function resolveKeyGenerationPlan({ orgID, userID, applicationID, apiID }) {
@@ -145,6 +162,7 @@ function createSubscriptionValidator({ adminDao, apiDao }) {
         requireApiPlan,
         resolveFreeSubscription,
         requireOwnedSubscription,
+        listOwnedSubscriptions,
         resolveKeyGenerationPlan,
     };
 }

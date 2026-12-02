@@ -45,6 +45,10 @@ function makeValidator({ subscriptions = [] } = {}) {
         getSubscription: async (orgID, subID) => subscriptions.find((s) => s.SUB_ID === subID) || null,
         getAppApiSubscription: async (orgID, appID, apiID) =>
             subscriptions.filter((s) => s.APP_ID === appID && s.API_ID === apiID),
+        getApplications: async (orgID, userID) =>
+            (orgID === ORG && userID === OWNER ? [{ APP_ID: APP }] : []),
+        getSubscriptionsForApplications: async (orgID, appIDs, apiID) =>
+            subscriptions.filter((s) => appIDs.includes(s.APP_ID) && (!apiID || s.API_ID === apiID)),
     };
     const apiDao = {
         getAPISubscriptionPolicyLink: async (apiID, policyID) =>
@@ -177,4 +181,42 @@ test('the user id comes from the token, then the session', () => {
 test('the API reference falls back to the portal id', () => {
     assert.equal(getApiReferenceId(APIS[API]), '6aab862c6d3525201471a260');
     assert.equal(getApiReferenceId(APIS[OTHER_API]), OTHER_API);
+});
+
+const OTHER_APP = '33333333-3333-3333-3333-333333333333';
+const LISTED = [
+    { SUB_ID: SUB, APP_ID: APP, API_ID: API, POLICY_ID: BRONZE },
+    { SUB_ID: '44444444-4444-4444-4444-444444444444', APP_ID: OTHER_APP, API_ID: API, POLICY_ID: BRONZE },
+    { SUB_ID: '55555555-5555-5555-5555-555555555555', APP_ID: APP, API_ID: OTHER_API, POLICY_ID: GOLD },
+];
+const ids = (rows) => rows.map((r) => r.SUB_ID).sort();
+
+test('listing by API returns only subscriptions of the user\'s applications', async () => {
+    const rows = await makeValidator({ subscriptions: LISTED }).listOwnedSubscriptions({ orgID: ORG, userID: OWNER, apiID: API });
+    assert.deepEqual(ids(rows), [SUB]);
+});
+
+test('listing without filters returns all subscriptions of the user\'s applications', async () => {
+    const rows = await makeValidator({ subscriptions: LISTED }).listOwnedSubscriptions({ orgID: ORG, userID: OWNER });
+    assert.deepEqual(ids(rows), ids([LISTED[0], LISTED[2]]));
+});
+
+test('listing by application needs the application to be the user\'s', async () => {
+    const validator = makeValidator({ subscriptions: LISTED });
+    await assert.rejects(validator.listOwnedSubscriptions({ orgID: ORG, userID: OWNER, applicationID: OTHER_APP }), { statusCode: 404 });
+    const rows = await validator.listOwnedSubscriptions({ orgID: ORG, userID: OWNER, applicationID: APP, apiID: OTHER_API });
+    assert.deepEqual(ids(rows), [LISTED[2].SUB_ID]);
+});
+
+test('a user with no applications gets an empty list', async () => {
+    const rows = await makeValidator({ subscriptions: LISTED }).listOwnedSubscriptions({ orgID: ORG, userID: OTHER_USER, apiID: API });
+    assert.deepEqual(rows, []);
+});
+
+test('reading a subscription of another user\'s application is not found', async () => {
+    const validator = makeValidator({ subscriptions: LISTED });
+    await assert.rejects(
+        validator.requireOwnedSubscription({ orgID: ORG, userID: OWNER, subscriptionID: LISTED[1].SUB_ID }),
+        { statusCode: 404 },
+    );
 });

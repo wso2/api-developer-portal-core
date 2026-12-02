@@ -763,6 +763,23 @@ const getSubscriptions = async (orgID, appID, apiID) => {
     }
 }
 
+/**
+ * Subscriptions of the given applications, optionally only those to one API.
+ */
+const getSubscriptionsForApplications = async (orgID, appIDs, apiID) => {
+    try {
+        return await SubscriptionMapping.findAll({
+            where: {
+                ORG_ID: orgID,
+                APP_ID: { [Sequelize.Op.in]: appIDs },
+                ...(apiID ? { API_ID: apiID } : {}),
+            }
+        });
+    } catch (error) {
+        throw new Sequelize.DatabaseError(error);
+    }
+}
+
 const getAppApiSubscription = async (orgID, appID, apiID) => {
     try {
         return await SubscriptionMapping.findAll(
@@ -1365,6 +1382,7 @@ module.exports = {
     updateSubscription,
     getSubscription,
     getSubscriptions,
+    getSubscriptionsForApplications,
     deleteSubscription,
     deleteAppKeyMapping,
     getAPISubscriptionReference,
