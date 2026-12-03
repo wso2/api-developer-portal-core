@@ -31,6 +31,7 @@ const minimatch = require('minimatch');
 const { validationResult } = require('express-validator');
 const { renderGivenTemplate } = require('../utils/util');
 const { trackLoginTrigger, trackLogoutTrigger } = require('../utils/telemetry');
+const { findConfigUser } = require('../utils/configUsers');
 
 const filePrefix = config.pathToContent;
 
@@ -306,7 +307,7 @@ const renderBillingPage = async (req, res) => {
             /* The same profile object every other page passes. This page used to build its
                own with a literal 'User' fallback, which is why a name appeared here and
                nowhere else - the difference was this fallback, not the page. */
-            profile: req.isAuthenticated() ? req.user : null,
+            profile: req.isAuthenticated() ? util.toTemplateProfile(req.user) : null,
             baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
             devportalMode: devportalMode,
             orgId: orgId,
@@ -379,8 +380,7 @@ const handleLocalLogin = async (req, res) => {
         return res.redirect(`${baseUrl}/login?error=Username+and+password+are+required`);
     }
 
-    const users = config.defaultAuth?.users || [];
-    const matchedUser = users.find(u => u.username === username && u.password === password);
+    const matchedUser = findConfigUser(config, username, password);
 
     if (!matchedUser) {
         logger.warn('Local-auth login failed: invalid credentials', { orgName });

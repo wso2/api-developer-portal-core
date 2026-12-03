@@ -86,7 +86,7 @@ const registerPartials = async (req, res, next) => {
           errorMessage: constants.ERROR_MESSAGE.API_NOT_FOUND,
           baseUrl: '/' + req.params.orgName + constants.ROUTE.VIEWS_PATH + req.params.viewName,
           devportalMode: devportalMode,
-          profile: req.isAuthenticated() ? req.user : null,
+          profile: req.isAuthenticated() ? util.toTemplateProfile(req.user) : null,
         }
         const html = util.renderTemplate('../pages/error-page/page.hbs', "./src/defaultContent/" + 'layout/main.hbs', templateContent, true);
         return res.send(html);

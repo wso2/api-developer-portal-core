@@ -3,7 +3,7 @@
  */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { checkOrgAccess, getCallerOrgs, getChangedLockedFields } = require('../src/middlewares/orgAccess');
+const { checkOrgAccess, getCallerOrgs, getChangedLockedFields, isOrgMember } = require('../src/middlewares/orgAccess');
 
 const ORG_A = {
     ORG_ID: 'aaaaaaaa-0000-0000-0000-00000000000a',
@@ -179,4 +179,36 @@ test('developer routes stay available to members', async () => {
 test('user organizations ignore empty and non-string values', () => {
     const orgs = getCallerOrgs({ userOrg: '', authorizedOrgs: ['choreo-org-a', null, 7] });
     assert.deepEqual([...orgs], ['choreo-org-a']);
+});
+
+test('view settings routes resolve the organization by name for its admin', async () => {
+    const user = sessionUser('choreo-org-a', { isAdmin: true });
+    const req = { params: { orgName: ORG_A.ORG_HANDLE }, user };
+    assert.equal((await check(req, { adminOnly: true, targetOrgRef: ORG_A.ORG_HANDLE })).allowed, true);
+});
+
+test('view settings routes are not available to an admin of another organization', async () => {
+    const user = sessionUser('choreo-org-b', { isAdmin: true });
+    const req = { params: { orgName: ORG_A.ORG_HANDLE }, user };
+    const decision = await check(req, { adminOnly: true, targetOrgRef: ORG_A.ORG_HANDLE });
+    assert.equal(decision.allowed, false);
+    assert.equal(decision.status, 403);
+});
+
+test('view settings routes are not available to members who are not admins', async () => {
+    const req = { params: { orgName: ORG_A.ORG_HANDLE }, user: sessionUser('choreo-org-a') };
+    assert.equal((await check(req, { adminOnly: true, targetOrgRef: ORG_A.ORG_HANDLE })).allowed, false);
+});
+
+test('view settings routes are not available without a user', async () => {
+    const req = { params: { orgName: ORG_A.ORG_HANDLE } };
+    assert.equal((await check(req, { adminOnly: true, targetOrgRef: ORG_A.ORG_HANDLE })).allowed, false);
+});
+
+test('organization members are matched by any of their organizations', () => {
+    assert.equal(isOrgMember(sessionUser('choreo-org-a'), ORG_A), true);
+    assert.equal(isOrgMember({ userOrg: 'choreo-org-b', authorizedOrgs: ['choreo-org-a', 'choreo-org-b'] }, ORG_A), true);
+    assert.equal(isOrgMember(sessionUser('choreo-org-b'), ORG_A), false);
+    assert.equal(isOrgMember(undefined, ORG_A), false);
+    assert.equal(isOrgMember(sessionUser('choreo-org-a'), { ORG_ID: 'x' }), false);
 });

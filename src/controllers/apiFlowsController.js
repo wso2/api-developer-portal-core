@@ -22,6 +22,7 @@ const apiFlowService = require('../services/apiFlowService');
 const logger = require('../config/logger');
 const { renderTemplate, loadLayoutFromAPI, renderGivenTemplate, renderTemplateFromAPI, isAiDisabledForPortal } = require('../utils/util');
 const constants = require('../utils/constants');
+const { isOrgMember } = require('../middlewares/orgAccess');
 const config = require(process.cwd() + '/config.json');
 const fs = require('fs');
 const path = require('path');
@@ -45,6 +46,11 @@ const extractSourceDescriptions = (flow) => {
         return [];
     }
 };
+
+const isPublicFlow = (flow) => (flow.VISIBILITY || 'PUBLIC') === 'PUBLIC';
+
+// PRIVATE workflows are shown to members of the organization only.
+const canViewFlow = (user, orgDetails, flow) => isPublicFlow(flow) || isOrgMember(user, orgDetails);
 
 const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -81,7 +87,7 @@ const loadAPIFlows = async (req, res) => {
         const orgID = orgDetails.ORG_ID;
         const viewId = await resolveViewId(orgID, viewName);
 
-        const visibilityFilter = req.user ? undefined : 'PUBLIC';
+        const visibilityFilter = isOrgMember(req.user, orgDetails) ? undefined : 'PUBLIC';
         const apiFlows = await apiFlowDao.getPublishedAPIFlows(orgID, viewId, { visibility: visibilityFilter });
 
         const profile = req.user ? {
@@ -164,16 +170,10 @@ const loadAPIFlowDetail = async (req, res) => {
 
         const apiFlow = await apiFlowDao.getPublishedAPIFlowByHandle(orgID, viewId, handle);
 
-        if (!apiFlow) {
+        if (!apiFlow || !canViewFlow(req.user, orgDetails, apiFlow)) {
             const templateContent = { errorMessage: 'API Workflow not found or not published' };
             const html = renderTemplate('src/pages/error-page/page.hbs', 'src/defaultContent/layout/main.hbs', templateContent, false);
             return res.status(404).send(html);
-        }
-
-        if (apiFlow.VISIBILITY === 'PRIVATE' && !req.user) {
-            const templateContent = { errorMessage: 'You must be logged in to view this workflow' };
-            const html = renderTemplate('src/pages/error-page/page.hbs', 'src/defaultContent/layout/main.hbs', templateContent, false);
-            return res.status(401).send(html);
         }
 
         const profile = req.user ? {
@@ -261,7 +261,7 @@ const getFlowPromptJSON = async (req, res) => {
 
         const apiFlow = await apiFlowDao.getPublishedAPIFlowByHandle(orgID, viewId, handle, { agentVisibility: 'VISIBLE' });
 
-        if (!apiFlow) {
+        if (!apiFlow || !canViewFlow(req.user, orgDetails, apiFlow)) {
             return res.status(404).json({ error: 'API Workflow not found or not published' });
         }
 
@@ -312,7 +312,7 @@ const getWorkflowDetailMd = async (req, res) => {
 
         const apiFlow = await apiFlowDao.getPublishedAPIFlowByHandle(orgID, viewId, handle, { agentVisibility: 'VISIBLE' });
 
-        if (!apiFlow) {
+        if (!apiFlow || !canViewFlow(req.user, orgDetails, apiFlow)) {
             return res.status(404).send('# Error\n\nWorkflow is not available for Agents or not Published.');
         }
 
@@ -418,7 +418,7 @@ const getAllPublishedFlowsMD = async (req, res) => {
 
         const viewId = await resolveViewId(orgID, viewName);
 
-        const allPublishedFlows = await apiFlowDao.getPublishedAPIFlows(orgID, viewId);
+        const allPublishedFlows = await apiFlowDao.getPublishedAPIFlows(orgID, viewId, { visibility: 'PUBLIC' });
         const apiFlows = allPublishedFlows.filter(f => (f.AGENT_VISIBILITY || 'VISIBLE') !== 'HIDDEN');
         const hiddenWorkflowCount = allPublishedFlows.length - apiFlows.length;
 
@@ -467,7 +467,7 @@ const getWorkflowArazzoSpec = async (req, res) => {
         const viewId = await resolveViewId(orgID, viewName);
 
         const apiFlow = await apiFlowDao.getPublishedAPIFlowByHandle(orgID, viewId, handle);
-        if (!apiFlow) {
+        if (!apiFlow || !canViewFlow(req.user, orgDetails, apiFlow)) {
             return res.status(404).json({ error: 'API Workflow not found or not published' });
         }
 

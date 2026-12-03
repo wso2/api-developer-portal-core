@@ -16,7 +16,7 @@
  * under the License.
  */
 /* eslint-disable no-undef */
-const { renderTemplate, renderTemplateFromAPI, loadMarkdown, isAiDisabledForPortal } = require('../utils/util');
+const { renderTemplate, renderTemplateFromAPI, loadMarkdown, isAiDisabledForPortal, toTemplateProfile } = require('../utils/util');
 const config = require(process.cwd() + '/config.json');
 const logger = require('../config/logger');
 const { logUserAction } = require('../middlewares/auditLogger');
@@ -281,35 +281,43 @@ const loadAPIContent = async (req, res) => {
             //check whether user has access to the API via control plane
             const isMCPFromRegistry = metaData.apiInfo?.apiType === constants.API_TYPE.MCP && !metaData.apiReferenceID;
             if (config.controlPlane?.enabled !== false && !isFederatedAPI && !isMCPFromRegistry) {
+                const sendUnauthorized = () => {
+                    if (!(req.user)) {
+                        logger.warn("User is not authorized to access the API or user session expired, hence redirecting to login page", {
+                            orgName: orgName,
+                            apiID: apiID
+                        });
+                        res.redirect(req.originalUrl.split("/api/")[0] + '/login');
+                        return;
+                    }
+                    const templateContent = {
+                        baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
+                        errorMessage: constants.ERROR_MESSAGE.UNAUTHORIZED_API,
+                        devportalMode: devportalMode,
+                        isFederatedAPI,
+                        profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
+                    };
+                    html = renderTemplate('../pages/error-page/page.hbs', "./src/defaultContent/" + 'layout/main.hbs', templateContent, true);
+                    res.send(html);
+                };
                 try {
                     apiDetail = await util.invokeApiRequest(req, 'GET', controlPlaneUrl + `/apis/${metaData.apiReferenceID}`, null, null);
                     if (!apiDetail) {
-                        let templateContent = {
-                            baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
-                            errorMessage: constants.ERROR_MESSAGE.UNAUTHORIZED_API,
-                            devportalMode: devportalMode,
-                            isFederatedAPI,
-                            profile: req.isAuthenticated() ? req.user : null,
-                        }
-                        if (!(req.user)) {
-                            logger.warn("User is not authorized to access the API or user session expired, hence redirecting to login page", {
-                                orgName: orgName,
-                                apiID: apiID
-                            });
-                            res.redirect(req.originalUrl.split("/api/")[0] + '/login');
-                            return;
-                        } else {
-                            html = renderTemplate('../pages/error-page/page.hbs', "./src/defaultContent/" + 'layout/main.hbs', templateContent, true);
-                            res.send(html);
-                            return;
-                        }
+                        return sendUnauthorized();
                     }
                 } catch (error) {
-                    logger.warn("Error checking API authorization from control plane, proceeding without authorization check", {
+                    // Without an answer from the control plane, only public APIs are shown.
+                    const isPublicAPI = (metaData.apiInfo?.visibility || 'PUBLIC') === 'PUBLIC';
+                    logger.warn("Error checking API authorization from control plane", {
                         orgName: orgName,
                         apiID: apiID,
-                        error: error.message
+                        statusCode: error.statusCode,
+                        error: error.message,
+                        showingPublicAPI: isPublicAPI
                     });
+                    if (!isPublicAPI) {
+                        return sendUnauthorized();
+                    }
                 }
             } else {
                 logger.debug("Control plane is disabled, skipping API authorization check", {
@@ -740,7 +748,7 @@ const loadDocument = async (req, res) => {
                         baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
                         baseDocUrl: baseDocUrl,
                         devportalMode: devportalMode,
-                        profile: req.isAuthenticated() ? req.user : null,
+                        profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
                     }
                     html = renderTemplate('../pages/error-page/page.hbs', "./src/defaultContent/" + 'layout/main.hbs', templateContent, true);
                     res.send(html);
@@ -955,7 +963,7 @@ const loadDocument = async (req, res) => {
                     baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
                     baseDocUrl: baseDocUrl,
                     errorMessage: constants.ERROR_MESSAGE.COMMON_ERROR_MESSAGE,
-                    profile: req.isAuthenticated() ? req.user : null,
+                    profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
                 }
                 logger.error('Failed to load api content', {
                     error: error.message,
@@ -970,7 +978,7 @@ const loadDocument = async (req, res) => {
             baseUrl: '/' + orgName + '/views/' + viewName,
             baseDocUrl: baseDocUrl,
             devportalMode: orgDetails.ORG_CONFIG?.devportalMode || constants.DEVPORTAL_MODE.DEFAULT,
-            profile: req.isAuthenticated() ? req.user : null,
+            profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
         }
         if (Number(error?.statusCode) === 401) {
             templateContent.errorMessage = constants.ERROR_MESSAGE.COMMON_AUTH_ERROR_MESSAGE;
@@ -1573,7 +1581,7 @@ async function buildLlmsTxtTemplateContent(req, orgID, orgName, viewName, config
     const apiMetadataDao = require('../dao/apiMetadata');
     const viewId = await apiMetadataDao.getViewID(orgID, viewName);
     const allApiFlows = await apiFlowService.getAllAPIFlowsFromDB(orgID, viewId);
-    const allPublishedWorkflows = allApiFlows.filter(flow => flow.status === 'PUBLISHED');
+    const allPublishedWorkflows = allApiFlows.filter(flow => flow.status === 'PUBLISHED' && flow.visibility === 'PUBLIC');
     const publishedWorkflows = allPublishedWorkflows.filter(flow => flow.agentVisibility !== 'HIDDEN');
     const hiddenWorkflowCount = allPublishedWorkflows.length - publishedWorkflows.length;
 

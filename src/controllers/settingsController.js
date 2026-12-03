@@ -16,7 +16,7 @@
  * under the License.
  */
 /* eslint-disable no-undef */
-const { renderGivenTemplate } = require('../utils/util');
+const { renderGivenTemplate, toTemplateProfile } = require('../utils/util');
 const fs = require('fs');
 const path = require('path');
 const logger = require('../config/logger');
@@ -89,7 +89,7 @@ const loadOrgSettingsPage = async (req, res) => {
                 templateContent.apiProviders = apiProviders;
             }
 
-            templateContent.profile = req.user;
+            templateContent.profile = toTemplateProfile(req.user);
         }
         layoutResponse = fs.readFileSync(layoutPath, constants.CHARSET_UTF8);
         const templateResponse = fs.readFileSync(completeTemplatePath, constants.CHARSET_UTF8);

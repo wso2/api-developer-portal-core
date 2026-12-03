@@ -25,6 +25,7 @@ const { CustomError } = require('../utils/errors/customErrors');
 const adminDao = require('../dao/admin');
 const constants = require('../utils/constants');
 const { validateScripts } = require('./scriptValidation');
+const { toTemplateProfile } = require('./templateProfile');
 const unzipper = require('unzipper');
 const axios = require('axios');
 const qs = require('qs');
@@ -67,11 +68,12 @@ function renderTemplate(templatePath, layoutPath, templateContent, isTechnical) 
     const layout = Handlebars.compile(layoutResponse.toString());
 
     const showApiWorkflowsNav = config.features?.apiWorkflows?.enabled === true;
-    const enrichedContent = { ...templateContent, showApiWorkflowsNav };
+    const profile = toTemplateProfile(templateContent.profile);
+    const enrichedContent = { ...templateContent, profile, showApiWorkflowsNav };
     return layout({
         body: template(enrichedContent),
         portalConfigs: config.portalConfigs,
-        profile: templateContent.profile,
+        profile,
         showApiWorkflowsNav,
     });
 }
@@ -123,11 +125,12 @@ async function renderTemplateFromAPI(templateContent, orgID, orgName, filePath, 
     const layout = Handlebars.compile(layoutResponse.toString());
 
     const showApiWorkflowsNav = config.features?.apiWorkflows?.enabled === true;
-    const enrichedContent = { ...templateContent, showApiWorkflowsNav };
+    const profile = toTemplateProfile(templateContent.profile);
+    const enrichedContent = { ...templateContent, profile, showApiWorkflowsNav };
     return layout({
         body: template(enrichedContent, runtimeOptions),
         portalConfigs: config.portalConfigs,
-        profile: templateContent.profile,
+        profile,
         showApiWorkflowsNav,
     });
 
@@ -185,11 +188,12 @@ async function renderGivenTemplate(templatePage, layoutPage, templateContent) {
     const template = Handlebars.compile(templatePage.toString());
     const layout = Handlebars.compile(layoutPage.toString());
     const showApiWorkflowsNav = config.features?.apiWorkflows?.enabled === true;
-    const enrichedContent = { ...templateContent, showApiWorkflowsNav };
+    const profile = toTemplateProfile(templateContent.profile);
+    const enrichedContent = { ...templateContent, profile, showApiWorkflowsNav };
     return layout({
         body: template(enrichedContent),
         portalConfigs: config.portalConfigs,
-        profile: templateContent.profile,
+        profile,
         showApiWorkflowsNav,
     });
 }
@@ -1163,6 +1167,7 @@ module.exports = {
     renderMarkdownTemplateFromAPI,
     renderLlmsTxt,
     renderGivenTemplate,
+    toTemplateProfile,
     handleError,
     retrieveContentType,
     sendAsset,

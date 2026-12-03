@@ -16,7 +16,7 @@
  * under the License.
  */
 /* eslint-disable no-undef */
-const { renderTemplate, renderGivenTemplate, loadLayoutFromAPI, invokeApiRequest } = require('../utils/util');
+const { renderTemplate, renderGivenTemplate, loadLayoutFromAPI, invokeApiRequest, toTemplateProfile } = require('../utils/util');
 const config = require(process.cwd() + '/config');
 const logger = require('../config/logger');
 const { logUserAction } = require('../middlewares/auditLogger');
@@ -666,7 +666,7 @@ const loadApplication = async (req, res) => {
             features: {
                 sdkGeneration: config.features?.sdkGeneration?.enabled || false
             },
-            profile: req.isAuthenticated() ? req.user : null,
+            profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
         }
         if (Number(error?.statusCode) === 401) {
             templateContent.errorMessage = constants.ERROR_MESSAGE.COMMON_AUTH_ERROR_MESSAGE;
@@ -778,7 +778,7 @@ const loadApplicationKeys = async (req, res) => {
             features: {
                 sdkGeneration: config.features?.sdkGeneration?.enabled || false
             },
-            profile: req.isAuthenticated() ? req.user : null,
+            profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
         }
         if (Number(error?.statusCode) === 401) {
             templateContent.errorMessage = constants.ERROR_MESSAGE.COMMON_AUTH_ERROR_MESSAGE;

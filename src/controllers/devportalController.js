@@ -22,8 +22,7 @@ const logger = require('../config/logger');
 const controlPlaneUrl = config.controlPlane.url;
 const controlPlaneGraphqlUrl = config.controlPlane.graphqlURL;
 const util = require('../utils/util');
-const passport = require('passport');
-const { Strategy: CustomStrategy } = require('passport-custom');
+const { findConfigUser, isConfigAuthEnabled } = require('../utils/configUsers');
 const adminDao = require('../dao/admin');
 const constants = require('../utils/constants');
 const { ApplicationDTO } = require('../dto/application');
@@ -497,23 +496,14 @@ const updateOAuthKeys = async (req, res) => {
 };
 
 const login = async (req, res) => {
-    const username = req.body.username;
-    const password = req.body.password;
-
-    const defaultUser = config.defaultAuth.users.find(user => user.username === username && user.password === password);
-    passport.use(
-        'default-auth',
-        new CustomStrategy((req, done) => {
-            if (defaultUser) {
-                const user = { ...defaultUser };
-                return done(null, user);
-            } else {
-                return done(null, false, { message: 'Invalid credentials' });
-            }
-        })
-    );
-
-    passport.authenticate('default-auth', (err, user, info) => {
+    if (!isConfigAuthEnabled(config)) {
+        return res.status(404).send('Not found');
+    }
+    const defaultUser = findConfigUser(config, req.body?.username, req.body?.password);
+    if (!defaultUser) {
+        return res.status(401).json({ message: 'Invalid credentials' });
+    }
+    req.logIn({ ...defaultUser }, (err) => {
         if (err) {
             logger.error("Error occurred while logging in", {
                 error: err.message,
@@ -521,16 +511,8 @@ const login = async (req, res) => {
             });
             return util.handleError(res, err);
         }
-        if (!user) {
-            return res.status(401).json({ message: 'Invalid credentials' });
-        }
-        req.logIn(user, (err) => {
-            if (err) {
-                return util.handleError(res, err);
-            }
-            res.status(200).json({ message: 'Login successful' });
-        });
-    })(req, res);
+        res.status(200).json({ message: 'Login successful' });
+    });
 };
 // Import Application with API Subscriptions
 const importApplications = async (req, res) => {

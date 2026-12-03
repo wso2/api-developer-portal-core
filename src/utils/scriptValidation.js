@@ -35,6 +35,211 @@ const logger = require('../config/logger');
 const { CustomError } = require('../utils/errors/customErrors');
 const constants = require('../utils/constants');
 
+/*
+ * Inline event handlers used by the shipped theme and by the Bijira Console's copy of
+ * it (public/default-org-theme). Exact matches, like the script lists below.
+ */
+const ALLOWED_EVENT_HANDLERS = [
+    // layout/main.hbs
+    "onclick=\"closeStripeCheckoutModal()\"",
+    "onmouseover=\"this.style.backgroundColor='#f0f0f0'\"",
+    "onmouseout=\"this.style.backgroundColor='transparent'\"",
+    // pages/apis/partials/subscription-modal.hbs
+    "onclick=\"closeModal('planModal-{{apiID}}')\"",
+    "onclick=\"showSubscribeButtonLoading(this); updateSubscription('{{@root.orgID}}', '{{../appID}}', '{{../apiID}}', '{{#if ../refID}}{{../refID}}{{else}}{{../apiID}}{{/if}}', '{{policyID}}', '{{policyName}}', '{{../selectedPlan}}', '{{../subID}}')\"",
+    "onclick=\"showSubscribeButtonLoading(this); subscribe('{{@root.orgID}}', '', '{{../apiID}}', '{{#if ../apiReferenceID}}{{../apiReferenceID}}{{else}}{{../apiID}}{{/if}}', '{{policyID}}', '{{policyName}}', this)\"",
+    // pages/mcp-landing/partials
+    "onclick=\"copyToken(this, 'mcp_config')\"",
+    "onclick=\"copyToken(this, 'mcp_prod_url')\"",
+    "onclick=\"this.classList.toggle('open')\"",
+    // pages/mcp/partials/mcp-listing.hbs
+    "onclick=\"window.location.href='{{../baseUrl}}/mcp/{{apiHandle}}'\"",
+    // pages/api-flows/page.hbs
+    "onclick=\"window.location.href='{{@root.baseUrl}}/api-workflows/{{this.handle}}';\"",
+    // pages/subscriptions and pages/api-subscriptions partials
+    "onclick=\"toggleListTokenVisibility('{{this.id}}')\"",
+    "onclick=\"copySubscriptionToken('{{this.id}}')\"",
+    "onclick=\"toggleSubscriptionStatus('{{@root.orgID}}', '{{this.id}}', '{{#if (eq this.status \"ACTIVE\")}}INACTIVE{{else}}ACTIVE{{/if}}')\"",
+    "onclick=\"prepareDeleteSubscription('{{@root.orgID}}', '{{this.id}}', 'TOKEN_BASED')\"",
+    "onclick=\"prepareDeleteSubscription('{{@root.orgID}}', '{{this.id}}', 'APP_BASED', '{{this.appId}}', '{{this.apiRefId}}')\"",
+    "onclick=\"toggleSubscriptionStatus('{{../orgID}}', '{{this.id}}', '{{#if (eq this.status \"ACTIVE\")}}INACTIVE{{else}}ACTIVE{{/if}}')\"",
+    "onclick=\"prepareDeleteSubscription('{{../orgID}}', '{{this.id}}', 'TOKEN_BASED')\"",
+    "onclick=\"prepareDeleteSubscription('{{../orgID}}', '{{this.id}}', 'APP_BASED', '{{this.appId}}', '{{this.apiRefId}}')\"",
+    // pages/api-landing/partials
+    "onclick=\"copyToken(this, 'api_prod_url')\"",
+    "onclick=\"copyToken(this, 'api_dev_url')\"",
+    "onclick=\"toggleTokenVisibility('{{this.subscriptionId}}')\"",
+    "onclick=\"copySubscriptionToken('{{this.subscriptionId}}')\"",
+    "onclick=\"handlePlanSubscription(this)\"",
+    "onclick=\"togglePlatformSubscriptionStatus('{{@root.orgID}}', '{{this.subscriptionId}}', '{{#if (eq this.status \"ACTIVE\")}}INACTIVE{{else}}ACTIVE{{/if}}')\"",
+    "onclick=\"confirmDeletePlatformSubscription('{{@root.orgID}}', '{{this.subscriptionId}}')\"",
+    "onclick=\"handleLandingPlanSubscription('{{@root.orgID}}', '{{../apiMetadata.apiID}}', '{{../apiMetadata.apiReferenceID}}', '{{policyID}}', '{{policyName}}', this)\"",
+    // pages/billing/partials/billing-content.hbs
+    "onclick=\"downloadAllInvoices()\"",
+    "onclick=\"console.log('Button clicked!'); addPaymentMethod(); return false;\"",
+    // Console api-landing partials (api-landing.hbs, subscription-plans.hbs)
+    "onclick=\"subscribe('{{@root.orgID}}', '', '{{../apiMetadata.apiID}}', '{{../apiMetadata.apiReferenceID}}', '{{policyID}}', '{{policyName}}')\"",
+    "onclick=\"showSubscribeButtonLoading(this); subscribe('{{@root.orgID}}', '', '{{../apiMetadata.apiID}}', '{{../apiMetadata.apiReferenceID}}', '{{policyID}}', '{{policyName}}')\"",
+];
+
+// Handlebars comments render to nothing, so checks run on the markup without them.
+const HBS_COMMENT = /{{!--[\s\S]*?--}}|{{![\s\S]*?}}/g;
+const HBS_EXPRESSION = /{{[\s\S]*?}}}?/g;
+
+const stripComments = (text) => text.replace(HBS_COMMENT, '');
+const stripExpressions = (text) => stripComments(text).replace(HBS_EXPRESSION, '');
+
+const ALLOWED_HANDLERS_AS_WRITTEN = new Set(ALLOWED_EVENT_HANDLERS);
+const ALLOWED_HANDLERS_RENDERED = new Set(ALLOWED_EVENT_HANDLERS.map(stripExpressions));
+
+const URL_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', 'data', 'poster', 'background']);
+// A scheme followed by an expression is blocked too, since the expression can render the colon.
+const BLOCKED_URL = /^((javascript|vbscript)(:|{{)|data:text\/html)/;
+
+const reject = (message, detail) => {
+    logger.error(`Theme validation failed: ${message}`, { detail });
+    throw new CustomError(400, constants.ERROR_CODE[400], `${message}: ${detail}`);
+};
+
+// Out-of-range, zero and surrogate references decode to U+FFFD, as in browsers.
+const decodeReference = (code) => (code === 0 || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)
+    ? '\uFFFD'
+    : String.fromCodePoint(code));
+
+// The URL a browser would use: character references decoded, whitespace and controls dropped.
+const normalizeUrl = (value) => value
+    .replace(/&#x([0-9a-f]+);?/gi, (_, hex) => decodeReference(parseInt(hex, 16)))
+    .replace(/&#(\d+);?/g, (_, dec) => decodeReference(parseInt(dec, 10)))
+    .replace(/&colon;/gi, ':')
+    .replace(/&(tab|newline);/gi, '')
+    .split('')
+    .filter((ch) => ch.charCodeAt(0) > 0x20)
+    .join('')
+    .toLowerCase();
+
+const expressionKind = (text) => {
+    if (/^{{~?\s*(else\b|\^\s*~?}})/.test(text)) return 'else';
+    if (/^{{~?\s*[#^]/.test(text)) return 'open';
+    if (/^{{~?\s*\//.test(text)) return 'close';
+    return 'expression';
+};
+
+/*
+ * True when adjacent names and expressions can render as one attribute name. Block
+ * helpers around whole attributes and {{#if}}a{{else}}b{{/if}} alternatives render one name.
+ */
+function joinsNames(pieces) {
+    let run = [];
+    const runs = [run];
+    pieces.forEach((piece, k) => {
+        const prev = pieces[k - 1];
+        if (prev && (prev.end !== piece.start || prev.hasValue)) {
+            run = [];
+            runs.push(run);
+        }
+        run.push(piece);
+    });
+    return runs.some((r) => {
+        const names = r.filter((p) => p.kind === 'name').length;
+        if (names === 0 || r.length === 1) return false;
+        if (r.some((p) => p.kind === 'expression')) return true;
+        if (names === 1) return false;
+        return !(r[0].kind === 'open' && r[r.length - 1].kind === 'close'
+            && r.slice(1, -1).every((p, k) => p.kind === (k % 2 ? 'else' : 'name')));
+    });
+}
+
+/*
+ * Start tags with their attributes. Quoted values and {{...}} expressions are kept
+ * whole, so a value containing '>' or a space does not end the tag early.
+ */
+function readTags(html) {
+    const tags = [];
+    const tagStart = /<([a-zA-Z][a-zA-Z0-9:-]*)/g;
+    let match;
+    while ((match = tagStart.exec(html)) !== null) {
+        const attributes = [];
+        const pieces = [];
+        let i = tagStart.lastIndex;
+        while (i < html.length) {
+            while (i < html.length && /[\s/]/.test(html[i])) i++;
+            if (i >= html.length || html[i] === '>') break;
+            if (html.startsWith('{{', i)) {
+                const end = html.indexOf('}}', i + 2);
+                const start = i;
+                i = end < 0 ? html.length : end + (html[end + 2] === '}' ? 3 : 2);
+                pieces.push({ kind: expressionKind(html.slice(start, i)), start, end: i });
+                continue;
+            }
+            const start = i;
+            while (i < html.length && !/[\s/>=]/.test(html[i]) && !html.startsWith('{{', i)) i++;
+            if (i === start) {
+                i++;
+                continue;
+            }
+            const name = html.slice(start, i).toLowerCase();
+            const namePiece = { kind: 'name', start, end: i, hasValue: false };
+            pieces.push(namePiece);
+            let value = null;
+            let j = i;
+            while (j < html.length && /\s/.test(html[j])) j++;
+            if (html[j] === '=') {
+                namePiece.hasValue = true;
+                j++;
+                while (j < html.length && /\s/.test(html[j])) j++;
+                const quote = html[j];
+                if (quote === '"' || quote === "'") {
+                    let close = j + 1;
+                    while (close < html.length && html[close] !== quote) {
+                        if (html.startsWith('{{', close)) {
+                            const end = html.indexOf('}}', close + 2);
+                            close = end < 0 ? html.length : end + 2;
+                        } else {
+                            close++;
+                        }
+                    }
+                    value = html.slice(j + 1, close);
+                    i = close + 1;
+                } else {
+                    const valueStart = j;
+                    while (j < html.length && !/[\s>]/.test(html[j])) j++;
+                    value = html.slice(valueStart, j);
+                    i = j;
+                }
+            }
+            attributes.push({ name, value, text: html.slice(start, i) });
+        }
+        tags.push({ name: match[1].toLowerCase(), attributes, joinsNames: joinsNames(pieces) });
+        tagStart.lastIndex = i;
+    }
+    return tags;
+}
+
+function validateMarkup(html, allowedHandlers) {
+    for (const tag of readTags(html)) {
+        if (tag.joinsNames) {
+            reject('Attribute names must not be built from template expressions', `<${tag.name}>`);
+        }
+        if (tag.name === 'base') {
+            reject('Base elements are not allowed in uploaded themes', '<base>');
+        }
+        for (const attribute of tag.attributes) {
+            if (/^on[a-z]/.test(attribute.name) && !allowedHandlers.has(attribute.text)) {
+                reject('Inline event handlers are not allowed in uploaded themes', attribute.text);
+            }
+            if (attribute.name === 'srcdoc') {
+                reject('srcdoc attributes are not allowed in uploaded themes', attribute.text);
+            }
+            if (attribute.value !== null && URL_ATTRIBUTES.has(attribute.name) && BLOCKED_URL.test(normalizeUrl(attribute.value))) {
+                reject('Script URLs are not allowed in uploaded themes', attribute.text);
+            }
+            if (tag.name === 'meta' && attribute.name === 'http-equiv' && /refresh/i.test(attribute.value || '')) {
+                reject('Meta refresh is not allowed in uploaded themes', attribute.text);
+            }
+        }
+    }
+}
+
 function validateScripts(strContent) {
     try {
         const allowedScripts = new Set([
@@ -98,12 +303,13 @@ function validateScripts(strContent) {
             "<script>\n    (function(){\n      function findClosest(el, selector){\n        while(el && el !== document){\n          if(el.matches && el.matches(selector)) return el;\n          el = el.parentNode;\n        }\n        return null;\n      }\n\n      document.addEventListener('click', function(e){\n        var modalTrigger = findClosest(e.target, '[data-modal]');\n        if(modalTrigger){\n          e.preventDefault();\n          if(modalTrigger.classList.contains('is-readonly') || modalTrigger.getAttribute('aria-disabled') === 'true'){\n            return;\n          }\n          if(typeof loadModal === 'function'){\n            loadModal(modalTrigger.getAttribute('data-modal'));\n          } else {\n            var id = modalTrigger.getAttribute('data-modal');\n            var el = document.getElementById(id);\n            if(el) {\n              el.style.display = 'flex';\n              document.body.classList.add('modal-open');\n              if(typeof prepareSubscriptionModal === 'function') {\n                try { prepareSubscriptionModal(id); } catch(err) { /* noop */ }\n              }\n            }\n          }\n          return;\n        }\n\n        var nav = findClosest(e.target, '[data-href]');\n        if(nav){\n          var href = nav.getAttribute('data-href');\n          if(href){ window.location.href = href; }\n        }\n      }, false);\n    })();\n  </script>",
         ]);
 
-        const scriptRegex = /<script(?:\s+[^>]*)?>[\s\S]*?<\/script>/gi;
+        const markup = stripComments(strContent);
+        const scriptRegex = /<script\b[^>]*>[\s\S]*?<\/script\s*>/gi;
         let match;
 
-        while ((match = scriptRegex.exec(strContent)) !== null) {
+        while ((match = scriptRegex.exec(markup)) !== null) {
             const script = match[0].trim();
-            const openingTag = script.match(/^<script(?:\s+[^>]*)?>/i)?.[0] || '';
+            const openingTag = script.match(/^<script\b[^>]*>/i)?.[0] || '';
             const hasSrc = /\bsrc\s*=/i.test(openingTag);
 
             if (!hasSrc) {
@@ -119,6 +325,17 @@ function validateScripts(strContent) {
                 throw new CustomError(400, constants.ERROR_CODE[400], `Additional scripts not allowed: ${script}`);
             }
         }
+
+        const withoutScripts = markup.replace(scriptRegex, '');
+        if (/<script\b/i.test(withoutScripts)) {
+            reject('Script tags must be closed in uploaded themes', '<script>');
+        }
+        const expressionInTagName = withoutScripts.match(/<\/?[a-zA-Z0-9:-]*{{/);
+        if (expressionInTagName) {
+            reject('Tag names must not contain template expressions', expressionInTagName[0]);
+        }
+        validateMarkup(withoutScripts, ALLOWED_HANDLERS_AS_WRITTEN);
+        validateMarkup(stripExpressions(withoutScripts), ALLOWED_HANDLERS_RENDERED);
     } catch (error) {
         if (!(error instanceof CustomError)) {
             logger.error("Error occurred while validating scripts", {

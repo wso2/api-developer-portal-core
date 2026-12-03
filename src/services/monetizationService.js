@@ -151,9 +151,7 @@ async function createCheckoutSession({
   returnBaseUrl,
   applicationID,
   apiId,
-  apiReferenceID,
   policyId,
-  policyName,
   sourcePage,
 }) {
   return sequelize.transaction(async (t) => {
@@ -201,11 +199,12 @@ async function createCheckoutSession({
     logger.info("createCheckoutSession: policy validated", { orgId, policyId, pricingModel, isMetered });
 
     const userId = user?.sub || user?.userId;
-    if (applicationID) {
-      const app = await adminDao.getApplication(orgId, applicationID, userId);
-      if (!app) {
-        throw new ForbiddenError("Application not found or not owned by the current user.");
-      }
+    if (!applicationID) {
+      throw new BadRequestError("An application is required to start checkout.");
+    }
+    const app = await adminDao.getApplication(orgId, applicationID, userId);
+    if (!app) {
+      throw new ForbiddenError("Application not found or not owned by the current user.");
     }
 
     const existing = await adminDao.findSubscriptionByUniqueKey(
@@ -268,9 +267,9 @@ async function createCheckoutSession({
         orgId,
         dpSubId,
         apiId,
-        apiReferenceID,
+        apiReferenceID: apiRow.REFERENCE_ID,
         policyId,
-        policyName,
+        policyName: policyRow.POLICY_NAME,
         applicationID,
         sourcePage: landingPage,
       },
@@ -358,6 +357,11 @@ async function registerCheckoutSession({ orgId, checkoutSessionId, user, req = n
     if (!dpSub)
       throw new NotFoundError(`DP subscription not found: subId=${dpSubId}`);
 
+    // The plan that was paid for; the row's plan can change while checkout is open.
+    const purchasedPolicyId = session.metadata?.policyId;
+    if (!purchasedPolicyId)
+      throw new BadRequestError("Checkout session missing policyId metadata.");
+
     if (
       dpSub.CHECKOUT_SESSION_ID &&
       dpSub.CHECKOUT_SESSION_ID !== checkoutSessionId
@@ -391,6 +395,7 @@ async function registerCheckoutSession({ orgId, checkoutSessionId, user, req = n
         PAYMENT_PROVIDER: PAYMENT_PROVIDER.STRIPE,
         PAYMENT_STATUS: PAYMENT_STATUS.ACTIVE,
         CHECKOUT_SESSION_ID: checkoutSessionId,
+        POLICY_ID: purchasedPolicyId,
       },
       t,
     );
@@ -402,10 +407,10 @@ async function registerCheckoutSession({ orgId, checkoutSessionId, user, req = n
     }
 
     if (req) {
-      const applicationID = session.metadata?.applicationID;
-      const apiReferenceID = session.metadata?.apiReferenceID;
-      const policyId = session.metadata?.policyId;
-      const policyName = session.metadata?.policyName;
+      // The application and API come from the subscription row, the plan from the paid session.
+      const applicationID = dpSub.APP_ID;
+      const apiReferenceID = (await adminDao.getAPIById(orgId, dpSub.API_ID, t))?.REFERENCE_ID;
+      const policyId = purchasedPolicyId;
 
       if (applicationID && apiReferenceID) {
         try {
@@ -431,10 +436,9 @@ async function registerCheckoutSession({ orgId, checkoutSessionId, user, req = n
                 orgId, applicationID, apiReferenceID, cpAppRef,
               });
 
-              const resolvedPolicyName = policyName ||
-                (policyId
-                  ? (await adminDao.getSubscriptionPolicyById(orgId, policyId, t))?.dataValues?.POLICY_NAME
-                  : undefined);
+              const resolvedPolicyName = policyId
+                ? (await adminDao.getSubscriptionPolicyById(orgId, policyId, t))?.dataValues?.POLICY_NAME
+                : undefined;
 
               const requestBody = {
                 apiId: apiReferenceID,
