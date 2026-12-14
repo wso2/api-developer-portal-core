@@ -1,4 +1,22 @@
 /*
+ * Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
+ *
+ * Choreo Labs licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+/*
  * Renders every themable page across the states production actually produces, and
  * asserts the selectors the browser scripts depend on are still in the output.
  *
@@ -430,4 +448,37 @@ test('the DTO fills subscriptionPolicies from either DAO path', () => {
     // And an API genuinely carrying no policies must not gain a bogus empty array from
     // the aggregate's '[]' default being mistaken for absence.
     assert.doesNotThrow(() => new APIDTO(base));
+});
+
+test('manage keys buttons read key details from data attributes', () => {
+    // Scope names come from the API definition and may contain quotes or angle brackets.
+    // The token and API key buttons keep them in data attributes and read them from
+    // there, so a scope name like this one still opens the right dialog.
+    const scope = '<b>zz-scope</b> it\'s';
+    const subAPI = ctx.manageKeys().subAPIsForApplicationKeys[0];
+    const html = renderInternalPage('manage-keys', ctx.manageKeys({
+        subscriptionScopes: [scope],
+        subAPIsForApplicationKeys: [{ ...subAPI, scopes: [scope] }],
+    }));
+
+    const handlers = [...html.matchAll(/\bon[cC]lick="([^"]*)"/g)].map(m => m[1]);
+    assert.ok(handlers.length > 0, 'the page should still render its buttons');
+    for (const handler of handlers) {
+        assert.ok(!handler.includes('zz-scope'), `a handler should read scopes from data attributes: ${handler}`);
+        assert.ok(!handler.includes('cs-prod'), `a handler should read the consumer secret from the page: ${handler}`);
+    }
+
+    const expected = '[&quot;&lt;b&gt;zz-scope&lt;/b&gt; it&#x27;s&quot;]';
+    assert.ok(html.includes(`data-subscribed-scopes="${expected}"`), 'the scopes should be kept in a data attribute');
+    assert.ok(html.includes('onclick="generateOauthKeyFromButton(this)"'), 'the token buttons should read their own data');
+    assert.ok(html.includes('this.dataset.subscribedScopes'), 'the API key buttons should read scopes from data');
+});
+
+test('the key scripts show scope names exactly as defined', () => {
+    // The scope tags show each name as written, angle brackets included, so the tags
+    // are built from text rather than an HTML string.
+    for (const file of ['oauth2-key-generation.js', 'api-key-generation.js']) {
+        const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'scripts', file), 'utf8');
+        assert.ok(!/innerHTML\s*=\s*`[^`]*\$\{\s*scope\b/.test(source), `${file} should build scope tags from text`);
+    }
 });
