@@ -1,8 +1,26 @@
+/*
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
+ *
+ * Choreo Labs licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
 /* These are called from inline handlers and other scripts in the rendered pages. */
 /* exported generateApplicationKey, cleanUp, updateApplicationKey, removeApplicationKey,
-   generateOauthKey, loadKeyGenModal, loadKeysModifyModal, loadKeysInstructionsModal,
-   showAdvanced, togglePasswordVisibility, copyConsumerSecret, copyConsumerKey,
-   copyRealCurl, copyOauthURLs, loadModal */
+   generateOauthKey, generateOauthKeyFromButton, loadKeyGenModal, loadKeysModifyModal,
+   loadKeysInstructionsModal, showAdvanced, togglePasswordVisibility, copyConsumerSecret,
+   copyConsumerKey, copyRealCurl, copyOauthURLs, loadModal */
 async function generateApplicationKey(formId, appId, keyType, keyManager, clientName, subscriptions, orgID, consumerKeyID, consumerSecretID) {
     // Validate required parameters
     if (!formId || !appId || !keyType || !keyManager || !clientName || !subscriptions || !orgID || !consumerKeyID || !consumerSecretID) {
@@ -578,6 +596,23 @@ async function removeApplicationKey() {
     }
 }
 
+// The token buttons keep their key details in data attributes and pass themselves
+// here. The consumer secret is taken from the secret field shown on the page.
+function generateOauthKeyFromButton(button) {
+    const data = button.dataset;
+    const secretInput = data.secretInputId ? document.getElementById(data.secretInputId) : null;
+    return generateOauthKey(
+        data.formId,
+        data.appRefId || '',
+        data.keyMappingId || '',
+        data.keyManager,
+        data.clientName,
+        secretInput ? secretInput.value : '',
+        data.subscribedScopes,
+        data.keyType
+    );
+}
+
 async function generateOauthKey(formId, appId, keyMappingId, keyManager, clientName, clientSecret, subscribedScopes, keyType) {
     let tokenBtn = document.getElementById('tokenKeyBtn-' + keyType);
     let regenerateBtn = document.getElementById('regenerateButton_' + keyManager + '_' + keyType);
@@ -648,7 +683,12 @@ async function generateOauthKey(formId, appId, keyMappingId, keyManager, clientN
         // Create a new span element for the scope
         const span = document.createElement('span');
         span.className = 'span-tag';
-        span.innerHTML = `${scope}<span class="remove">&times;</span>`;
+        // Show the scope name exactly as it is defined.
+        span.appendChild(document.createTextNode(String(scope)));
+        const remove = document.createElement('span');
+        remove.className = 'remove';
+        remove.textContent = '×';
+        span.appendChild(remove);
 
         // Append the new span to the scope container only if it doesn't already exist
         const existingScopes = Array.from(scopeContainer.querySelectorAll('.span-tag'))
@@ -775,7 +815,7 @@ async function generateOauthKey(formId, appId, keyMappingId, keyManager, clientN
               for (const scope of responseData.tokenScopes) {
                 const span = document.createElement("span");
                 span.className = "span-tag";
-                span.innerHTML = `${scope}`;
+                span.textContent = String(scope);
 
                 responseScopeContainer.appendChild(span);
               }

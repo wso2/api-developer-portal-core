@@ -1,3 +1,20 @@
+{{!--
+  ~ Copyright (c) 2025-2026, Choreo Labs LLC. (https://choreolabs.com).
+  ~
+  ~ Choreo Labs licenses this file to you under the Apache License,
+  ~ Version 2.0 (the "License"); you may not use this file except
+  ~ in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~ http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing,
+  ~ software distributed under the License is distributed on an
+  ~ "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  ~ KIND, either express or implied.  See the License for the
+  ~ specific language governing permissions and limitations
+  ~ under the License.
+  --}}
 <head>
     <link rel="stylesheet" href="/technical-styles/manage-keys.css" />
     {{!-- The sub-table family below comes from here. The page links it itself rather than
@@ -157,7 +174,15 @@
                                                     class="dp-btn dp-btn--outline flex-grow-1 {{#if @root.isReadOnlyMode}}disabled{{/if}}"
                                                     data-app-id="{{@root.applicationMetadata.id}}"
                                                     style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{/if}}"
-                                                    onclick="generateOauthKey('applicationKeyGenerateForm-{{../id}}-PRODUCTION', '{{keys.appRefID}}', '{{keys.keyMappingId}}', '{{../name}}', '{{../../applicationMetadata/name}}', '{{keys.consumerSecret}}', '{{json @root.subscriptionScopes}}', 'PRODUCTION')">
+                                                    data-form-id="applicationKeyGenerateForm-{{../id}}-PRODUCTION"
+                                                    data-app-ref-id="{{keys.appRefID}}"
+                                                    data-key-mapping-id="{{keys.keyMappingId}}"
+                                                    data-key-manager="{{../name}}"
+                                                    data-client-name="{{../../applicationMetadata/name}}"
+                                                    data-secret-input-id="consumer-secret-{{../id}}-PRODUCTION-view"
+                                                    data-subscribed-scopes="{{json @root.subscriptionScopes}}"
+                                                    data-key-type="PRODUCTION"
+                                                    onclick="generateOauthKeyFromButton(this)">
                                                     <span class="button-normal-state">
                                                         <i class="bi bi-key-fill"></i> Generate
                                                     </span>
@@ -434,7 +459,8 @@
                                                                     id="generateKeyBtn-{{subID}}-PRODUCTION"
                                                                     style="{{#if apiKeys.production.key}}display: none;{{else}}display: inline-flex;{{/if}}"
                                                                     data-app-ref-id=""
-                                                                    onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../subAPIsForApplicationKeys}}', '{{json scopes}}', 'PRODUCTION')">
+                                                                    data-subscribed-scopes="{{json scopes}}"
+                                                                    onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../subAPIsForApplicationKeys}}', this.dataset.subscribedScopes, 'PRODUCTION')">
                                                                     <span class="button-normal-state">
                                                                         <i class="bi bi-key me-1"></i> Generate Key
                                                                     </span>
@@ -521,7 +547,8 @@
                                                                     id="generateKeyBtn-{{subID}}-PRODUCTION"
                                                                     style="{{#if apiKeys.production.key}}display: none;{{else}}display: inline-flex;{{/if}}"
                                                                     data-app-ref-id=""
-                                                                    onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../platformSubscriptionsForApplicationKeys}}', '{{json scopes}}', 'PRODUCTION')">
+                                                                    data-subscribed-scopes="{{json scopes}}"
+                                                                    onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../platformSubscriptionsForApplicationKeys}}', this.dataset.subscribedScopes, 'PRODUCTION')">
                                                                     <span class="button-normal-state">
                                                                         <i class="bi bi-key me-1"></i> Generate Key
                                                                     </span>
@@ -606,7 +633,8 @@
                                                                     id="generateKeyBtn-{{subID}}-PRODUCTION"
                                                                     style="{{#if apiKeys.production.key}}display: none;{{else}}display: inline-flex;{{/if}}"
                                                                     data-app-ref-id=""
-                                                                    onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../noSubPlatformAPIsForApplicationKeys}}', '{{json scopes}}', 'PRODUCTION')">
+                                                                    data-subscribed-scopes="{{json scopes}}"
+                                                                    onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../noSubPlatformAPIsForApplicationKeys}}', this.dataset.subscribedScopes, 'PRODUCTION')">
                                                                     <span class="button-normal-state">
                                                                         <i class="bi bi-key me-1"></i> Generate Key
                                                                     </span>
@@ -732,7 +760,15 @@
                                                         class="dp-btn dp-btn--outline flex-grow-1 {{#if @root.isReadOnlyMode}}disabled{{/if}}"
                                                         data-app-id="{{@root.applicationMetadata.id}}"
                                                         style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{/if}}"
-                                                        onclick="generateOauthKey('applicationKeyGenerateForm-{{../id}}-SANDBOX', '{{keys.appRefID}}', '{{keys.keyMappingId}}', '{{../name}}', '{{../../applicationMetadata/name}}', '{{keys.consumerSecret}}', '{{json @root.subscriptionScopes}}', 'SANDBOX')">
+                                                        data-form-id="applicationKeyGenerateForm-{{../id}}-SANDBOX"
+                                                        data-app-ref-id="{{keys.appRefID}}"
+                                                        data-key-mapping-id="{{keys.keyMappingId}}"
+                                                        data-key-manager="{{../name}}"
+                                                        data-client-name="{{../../applicationMetadata/name}}"
+                                                        data-secret-input-id="consumer-secret-{{../id}}-SANDBOX-view"
+                                                        data-subscribed-scopes="{{json @root.subscriptionScopes}}"
+                                                        data-key-type="SANDBOX"
+                                                        onclick="generateOauthKeyFromButton(this)">
                                                         <span class="button-normal-state">
                                                             <i class="bi bi-key-fill"></i> Generate
                                                         </span>
@@ -1004,7 +1040,8 @@
                                                                 id="generateKeyBtn-{{subID}}-SANDBOX"
                                                                 style="{{#if apiKeys.sandbox.key}}display: none;{{else}}display: inline-flex;{{/if}}"
                                                                 data-app-ref-id=""
-                                                                onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../subAPIsForApplicationKeys}}', '{{json scopes}}', 'SANDBOX')">
+                                                                data-subscribed-scopes="{{json scopes}}"
+                                                                onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../subAPIsForApplicationKeys}}', this.dataset.subscribedScopes, 'SANDBOX')">
                                                                 <span class="button-normal-state">
                                                                     <i class="bi bi-key me-1"></i> Generate Key
                                                                 </span>
@@ -1088,7 +1125,8 @@
                                                                 id="generateKeyBtn-{{subID}}-SANDBOX"
                                                                 style="{{#if apiKeys.sandbox.key}}display: none;{{else}}display: inline-flex;{{/if}}"
                                                                 data-app-ref-id=""
-                                                                onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../platformSubscriptionsForApplicationKeys}}', '{{json scopes}}', 'SANDBOX')">
+                                                                data-subscribed-scopes="{{json scopes}}"
+                                                                onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../platformSubscriptionsForApplicationKeys}}', this.dataset.subscribedScopes, 'SANDBOX')">
                                                                 <span class="button-normal-state">
                                                                     <i class="bi bi-key me-1"></i> Generate Key
                                                                 </span>
@@ -1170,7 +1208,8 @@
                                                                 id="generateKeyBtn-{{subID}}-SANDBOX"
                                                                 style="{{#if apiKeys.sandbox.key}}display: none;{{else}}display: inline-flex;{{/if}}"
                                                                 data-app-ref-id=""
-                                                                onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../noSubPlatformAPIsForApplicationKeys}}', '{{json scopes}}', 'SANDBOX')">
+                                                                data-subscribed-scopes="{{json scopes}}"
+                                                                onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../noSubPlatformAPIsForApplicationKeys}}', this.dataset.subscribedScopes, 'SANDBOX')">
                                                                 <span class="button-normal-state">
                                                                     <i class="bi bi-key me-1"></i> Generate Key
                                                                 </span>

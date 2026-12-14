@@ -1,3 +1,21 @@
+/*
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
+ *
+ * Choreo Labs licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
 function openApiKeyNameModal(projectID, apiRefID, subPlan, cpAppID, appID, subID, subIDs, subscribedScopes, keyType) {
 
   const modal = document.getElementById('apiKeyNameModal-' + subID + '-' + keyType);
@@ -67,7 +85,12 @@ function openApiKeyModal(projectID, apiRefID, subPlan, cpAppID, appID, subID, su
     // Create a new span element for the scope
     const span = document.createElement('span');
     span.className = 'span-tag';
-    span.innerHTML = `${scope}<span class="remove">&times;</span>`;
+    // Show the scope name exactly as it is defined.
+    span.appendChild(document.createTextNode(String(scope)));
+    const remove = document.createElement('span');
+    remove.className = 'remove';
+    remove.textContent = '×';
+    span.appendChild(remove);
 
     // Append the new span to the scope container only if it doesn't already exist
     const existingScopes = Array.from(scopeContainer.querySelectorAll('.span-tag'))
@@ -353,7 +376,7 @@ async function regenerateAPIKey(apiKeyID, subID, keyType) {
         JSON.parse(scopes).forEach(scope => {
           const span = document.createElement('span');
           span.className = 'span-tag';
-          span.innerHTML = `${scope}`;
+          span.textContent = String(scope);
 
           scopeContainer.appendChild(span);
         });
