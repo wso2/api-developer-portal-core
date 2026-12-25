@@ -1,3 +1,21 @@
+/*
+ * Copyright (c) 2025-2026, Choreo Labs LLC. (https://choreolabs.com).
+ *
+ * Choreo Labs licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
 /* Which of the two controls a plan card shows depends on the selected application, so it
    has to be applied everywhere the selection changes - the click handler and the default
    selection made on load. Keeping it in one function is what stops those two drifting:
@@ -1181,99 +1199,53 @@ document.addEventListener("DOMContentLoaded", function () {
     let primaryLightest = getComputedStyle(document.documentElement).getPropertyValue("--primary-lightest-color").trim();
     let secondaryMain = getComputedStyle(document.documentElement).getPropertyValue("--secondary-main-color").trim();
 
-    const apisImage = document.getElementById("apisImage");
-    const launchImage = document.getElementById("launchImage");
-    const heroImage = document.getElementById("heroImage");
-    const applicationsImage = document.getElementById("applicationsImage");
-
-    if (apisImage) {
-        fetch(document.querySelector("#apisImage img").src)
-            .then(response => response.text())
-            .then(data => {
-                apisImage.innerHTML = data;
-                apisImage.querySelectorAll("#primaryMain").forEach(el => {
-                    el.setAttribute("fill", primaryMain);
-
-                });
-                apisImage.querySelectorAll("#primaryLight").forEach(el => {
-                    el.setAttribute("fill", primaryLight);
-
-                });
-                apisImage.querySelectorAll("#primaryLightest").forEach(el => {
-                    el.setAttribute("fill", primaryLightest);
-
-                });
-                apisImage.querySelectorAll("#secondaryMain").forEach(el => {
-                    el.setAttribute("fill", secondaryMain);
-
-                });
-            });
-    }
-
-    if (applicationsImage) {
-        fetch(document.querySelector("#applicationsImage img").src)
-            .then(response => response.text())
-            .then(data => {
-                applicationsImage.innerHTML = data;
-                applicationsImage.querySelectorAll("#primaryMain").forEach(el => {
-                    el.setAttribute("fill", primaryMain);
-                });
-                applicationsImage.querySelectorAll("#primaryLight").forEach(el => {
-                    el.setAttribute("fill", primaryLight);
-                });
-                applicationsImage.querySelectorAll("#primaryLightest").forEach(el => {
-                    el.setAttribute("fill", primaryLightest);
-                });
-                applicationsImage.querySelectorAll("#secondaryMain").forEach(el => {
-                    el.setAttribute("fill", secondaryMain);
-                });
-            });
-    }
-
-    if (launchImage) {
-        fetch(document.querySelector("#launchImage img").src)
-            .then(response => response.text())
-            .then(data => {
-                launchImage.innerHTML = data;
-                launchImage.querySelectorAll("#primaryMain").forEach(el => {
-                    el.setAttribute("fill", primaryMain);
-
-                });
-                launchImage.querySelectorAll("#primaryLight").forEach(el => {
-                    el.setAttribute("fill", primaryLight);
-
-                });
-                launchImage.querySelectorAll("#primaryLightest").forEach(el => {
-                    el.setAttribute("fill", primaryLightest);
-
-                });
-                launchImage.querySelectorAll("#secondaryMain").forEach(el => {
-                    el.setAttribute("fill", secondaryMain);
-                });
-            });
-    }
-
-    if (heroImage) {
-        fetch(document.querySelector("#heroImage img").src)
-            .then(response => response.text())
-            .then(data => {
-                heroImage.innerHTML = data;
-                heroImage.querySelectorAll("#primaryMain").forEach(el => {
-                    el.setAttribute("stop-color", primaryLightest);
-                });
-                heroImage.querySelectorAll("#primaryLight").forEach(el => {
-                    el.setAttribute("stop-color", primaryLight);
-                });
-                heroImage.querySelectorAll("#primaryLightest").forEach(el => {
-                    el.setAttribute("stop-color", primaryLightest);
-                });
-                heroImage.querySelectorAll("#secondaryMain").forEach(el => {
-                    el.setAttribute("stop-color", secondaryMain);
-                });
-            });
-    }
+    const fills = { primaryMain, primaryLight, primaryLightest, secondaryMain };
+    inlineThemeArtwork("apisImage", "fill", fills);
+    inlineThemeArtwork("applicationsImage", "fill", fills);
+    inlineThemeArtwork("launchImage", "fill", fills);
+    inlineThemeArtwork("heroImage", "stop-color", { ...fills, primaryMain: primaryLightest });
 
 });
+
+/**
+ * Replaces the theme's SVG image inside the given container with the drawing itself, so
+ * that its shapes take the theme colours. Any other image stays an <img>.
+ *
+ * @param {string} containerId
+ * @param {string} attribute attribute that holds the colour
+ * @param {Object<string, string>} colours shape id -> colour
+ */
+async function inlineThemeArtwork(containerId, attribute, colours) {
+    const container = document.getElementById(containerId);
+    const image = container?.querySelector("img");
+    if (!image) return;
+
+    const url = new URL(image.src, window.location.href);
+    const isThemeImage = url.pathname.startsWith("/images/")
+        || (/^\/devportal\/organizations\/[^/]+\/views\/[^/]+\/layout$/.test(url.pathname) && url.searchParams.get("fileType") === "image");
+    if (url.origin !== window.location.origin || !isThemeImage) return;
+
+    try {
+        const response = await fetch(url);
+        if (!response.ok || !(response.headers.get("content-type") || "").startsWith("image/svg+xml")) return;
+        const svg = new DOMParser().parseFromString(await response.text(), "image/svg+xml").documentElement;
+        if (svg.nodeName !== "svg" || svg.querySelector("parsererror")) return;
+
+        svg.querySelectorAll("script, foreignObject, a, animate, set").forEach((element) => element.remove());
+        for (const element of [svg, ...svg.querySelectorAll("*")]) {
+            for (const { name } of [...element.attributes]) {
+                if (/^on/i.test(name)) element.removeAttribute(name);
+            }
+        }
+        for (const [id, colour] of Object.entries(colours)) {
+            [svg, ...svg.querySelectorAll("[id]")].filter((element) => element.id === id)
+                .forEach((element) => element.setAttribute(attribute, colour));
+        }
+        container.replaceChildren(document.importNode(svg, true));
+    } catch (error) {
+        console.warn("Theme image could not be recoloured:", error);
+    }
+}
 
 
 function getOrgName() {
