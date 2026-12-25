@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2026, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,7 +11,7 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
@@ -215,6 +215,9 @@ function readTags(html) {
     return tags;
 }
 
+// {{jsString name}} and {{name}} write the same value, so a handler is listed once.
+const withoutStringHelper = (text) => text.replace(/{{jsString /g, '{{');
+
 function validateMarkup(html, allowedHandlers) {
     for (const tag of readTags(html)) {
         if (tag.joinsNames) {
@@ -224,7 +227,7 @@ function validateMarkup(html, allowedHandlers) {
             reject('Base elements are not allowed in uploaded themes', '<base>');
         }
         for (const attribute of tag.attributes) {
-            if (/^on[a-z]/.test(attribute.name) && !allowedHandlers.has(attribute.text)) {
+            if (/^on[a-z]/.test(attribute.name) && !allowedHandlers.has(withoutStringHelper(attribute.text))) {
                 reject('Inline event handlers are not allowed in uploaded themes', attribute.text);
             }
             if (attribute.name === 'srcdoc') {

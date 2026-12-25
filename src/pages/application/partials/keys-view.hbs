@@ -1,3 +1,20 @@
+{{!--
+  Copyright (c) 2025-2026, Choreo Labs LLC. (https://choreolabs.com).
+
+  Choreo Labs licenses this file to you under the Apache License,
+  Version 2.0 (the "License"); you may not use this file except
+  in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing,
+  software distributed under the License is distributed on an
+  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  KIND, either express or implied.  See the License for the
+  specific language governing permissions and limitations
+  under the License.
+--}}
 {{#each keyManagersMetadata}}
 {{#if enabled}}
 {{#each applicationKeys}}
@@ -7,7 +24,7 @@
             <div class="custom-modal-header dp-modal-head">
                 <h2 class="custom-modal-title dp-modal-title m-0">Credentials ({{keyType}})</h2>
                 <button type="button" class="dp-modal-close" data-bs-dismiss="modal" data-cyid="keysViewModal-{{keyType}}-close" aria-label="Close"
-                    onclick="closeModal('keysViewModal-{{keyType}}')"><i class="bi bi-x-lg"></i></button>
+                    onclick="closeModal('keysViewModal-{{jsString keyType}}')"><i class="bi bi-x-lg"></i></button>
             </div>
             <div class="custom-modal-body">
                 <div style="margin-bottom: 20px;">
@@ -33,7 +50,7 @@
                                             class='form-control' name="consumerKey" value='{{keys.consumerKey}}'
                                             readonly disabled />
                                         <button type="button" class="password-copy-btn"
-                                            onclick="copyConsumerKey('consumer-key-{{../id}}-{{keyType}}')">
+                                            onclick="copyConsumerKey('consumer-key-{{jsString ../id}}-{{jsString keyType}}')">
                                             <i class="bi bi-clipboard"></i>
                                         </button>
                                     </div>
@@ -54,11 +71,11 @@
                                             class='form-control' name="consumerSecret" value='{{keys.consumerSecret}}'
                                             readonly disabled />
                                         <button type="button" class="password-toggle-btn"
-                                            onclick="togglePasswordVisibility('consumer-secret-{{../id}}-{{keyType}}')">
+                                            onclick="togglePasswordVisibility('consumer-secret-{{jsString ../id}}-{{jsString keyType}}')">
                                             <i class="bi bi-eye"></i>
                                         </button>
                                         <button type="button" class="password-copy-btn"
-                                            onclick="copyConsumerSecret('consumer-secret-{{../id}}-{{keyType}}')">
+                                            onclick="copyConsumerSecret('consumer-secret-{{jsString ../id}}-{{jsString keyType}}')">
                                             <i class="bi bi-clipboard"></i>
                                         </button>
                                     </div>
@@ -82,7 +99,7 @@
                                         id='token-endpoint-{{../id}}-{{keyType}}'
                                         class='form-control' value='{{../tokenEndpoint}}' readonly disabled />
                                     <button type="button" class="password-copy-btn url-copy-btn"
-                                        onclick="copyOauthURLs('token-endpoint-{{../id}}-{{keyType}}')">
+                                        onclick="copyOauthURLs('token-endpoint-{{jsString ../id}}-{{jsString keyType}}')">
                                         <i class="bi bi-clipboard"></i>
                                     </button>
                                 </div>
@@ -97,7 +114,7 @@
                                         id='revoke-endpoint-{{../id}}-{{keyType}}'
                                         class='form-control' value='{{../revokeEndpoint}}' readonly disabled />
                                     <button type="button" class="password-copy-btn url-copy-btn"
-                                        onclick="copyOauthURLs('revoke-endpoint-{{../id}}-{{keyType}}')">
+                                        onclick="copyOauthURLs('revoke-endpoint-{{jsString ../id}}-{{jsString keyType}}')">
                                         <i class="bi bi-clipboard"></i>
                                     </button>
                                 </div>
@@ -112,7 +129,7 @@
                                         id='authorize-endpoint-{{../id}}-{{keyType}}'
                                         class='form-control' value='{{../authorizeEndpoint}}' readonly disabled />
                                     <button type="button" class="password-copy-btn url-copy-btn"
-                                        onclick="copyOauthURLs('authorize-endpoint-{{../id}}-{{keyType}}')">
+                                        onclick="copyOauthURLs('authorize-endpoint-{{jsString ../id}}-{{jsString keyType}}')">
                                         <i class="bi bi-clipboard"></i>
                                     </button>
                                 </div>
@@ -194,7 +211,7 @@
                                             <!-- Form field -->
                                             <div class="col-md-8">
                                                 {{#if (eq ../type 'input')}}
-                                                <input type="text" name="additionalProperties.{{{../name}}}"
+                                                <input type="text" name="additionalProperties.{{../name}}"
                                                     id="{{../name}}-{{../id}}-{{keyType}}"
                                                     class="form-control" value="{{propValue}}" {{#if
                                                     required}}required{{/if}} readonly disabled />

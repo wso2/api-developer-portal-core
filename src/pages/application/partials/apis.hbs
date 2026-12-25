@@ -1,3 +1,20 @@
+{{!--
+  Copyright (c) 2025-2026, Choreo Labs LLC. (https://choreolabs.com).
+
+  Choreo Labs licenses this file to you under the Apache License,
+  Version 2.0 (the "License"); you may not use this file except
+  in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing,
+  software distributed under the License is distributed on an
+  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  KIND, either express or implied.  See the License for the
+  specific language governing permissions and limitations
+  under the License.
+--}}
 {{!-- app-subscriptions-section carries the bottom spacing. The mb-6 that was here is
       not a real Bootstrap utility - the default scale stops at 5 - so the token-based
       table, which is the last thing on the page, sat against the footer.
@@ -71,11 +88,11 @@
                                 </td>
                                 {{/if}}
                                 <td style="width: 20%;">
-                                    <span onclick="window.location.href='{{@root.baseUrl}}/api/{{apiHandle}}'"
+                                    <span onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString apiHandle}}'"
                                         class="text-truncate d-block" style="cursor: pointer;">{{name}}</span>
                                 </td>
-                                <td onclick="window.location.href='{{@root.baseUrl}}/api/{{apiHandle}}'" style="width: 20%; cursor: pointer;">{{version}}</td>
-                                <td onclick="window.location.href='{{@root.baseUrl}}/api/{{apiHandle}}'" id="policy_{{subID}}" style="width: 20%; cursor: pointer;">{{policyName}}</td>
+                                <td onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString apiHandle}}'" style="width: 20%; cursor: pointer;">{{version}}</td>
+                                <td onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString apiHandle}}'" id="policy_{{subID}}" style="width: 20%; cursor: pointer;">{{policyName}}</td>
                                 <td class="action-column" style="width: 30%;">
                                     <div class="action-buttons-container">
                                         {{> warning }}
@@ -84,7 +101,7 @@
                                             <i class="bi bi-pencil"></i>
                                         </a>
                                         <button type="button" class="dp-btn-icon delete-button {{#if @root.isReadOnlyMode}}disabled{{/if}}"
-                                            onclick="openWarningModal('Unsubscribe', '{{../orgID}}', '{{../applicationMetadata.id}}', '{{refID}}', '{{subID}}')">
+                                            onclick="openWarningModal('Unsubscribe', '{{jsString ../orgID}}', '{{jsString ../applicationMetadata.id}}', '{{jsString refID}}', '{{jsString subID}}')">
                                             <i class="bi bi-trash"></i>
                                         </button>
                                     </div>
@@ -136,7 +153,7 @@
                             {{#if (eq apiType "MCP")}}
                             <tr class="data-row" data-index="{{@index}}" id="data-row-{{subID}}">
                                 <td style="width: 25%;">
-                                    <span onclick="window.location.href='{{@root.baseUrl}}/mcp/{{apiHandle}}'"
+                                    <span onclick="window.location.href='{{jsString @root.baseUrl}}/mcp/{{jsString apiHandle}}'"
                                         class="text-truncate d-block" style="cursor: pointer;">{{name}}</span>
                                 </td>
                                 <td style="width: 25%;">{{version}}</td>
@@ -149,7 +166,7 @@
                                             <i class="bi bi-pencil"></i>
                                         </a>
                                         <button type="button" class="dp-btn-icon delete-button {{#if @root.isReadOnlyMode}}disabled{{/if}}"
-                                            onclick="openWarningModal('Unsubscribe', '{{../orgID}}', '{{../applicationMetadata.id}}', '{{refID}}', '{{subID}}')">
+                                            onclick="openWarningModal('Unsubscribe', '{{jsString ../orgID}}', '{{jsString ../applicationMetadata.id}}', '{{jsString refID}}', '{{jsString subID}}')">
                                             <i class="bi bi-trash"></i>
                                         </button>
                                     </div>
@@ -217,7 +234,7 @@
                             {{#each platformSubscriptions}}
                             <tr class="data-row">
                                 <td style="width: 15%;">
-                                    <span onclick="window.location.href='{{@root.baseUrl}}/api/{{this.apiHandle}}'" class="text-truncate d-block" style="cursor: pointer;">{{this.apiName}}</span>
+                                    <span onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString this.apiHandle}}'" class="text-truncate d-block" style="cursor: pointer;">{{this.apiName}}</span>
                                 </td>
                                 <td style="width: 10%;">{{this.apiVersion}}</td>
                                 <td style="width: 15%;">{{this.planName}}</td>
@@ -233,10 +250,10 @@
                                 <td style="width: 20%;">
                                     <div class="token-display d-flex align-items-center gap-1">
                                         <code class="masked-token" id="token-{{this.id}}" data-revealed="false">****</code>
-                                        <button class="dp-btn-icon" onclick="toggleTokenVisibility('{{this.id}}')" title="Reveal">
+                                        <button class="dp-btn-icon" onclick="toggleTokenVisibility('{{jsString this.id}}')" title="Reveal">
                                             <i class="bi bi-eye"></i>
                                         </button>
-                                        <button class="dp-btn-icon" onclick="copySubscriptionToken('{{this.id}}')" title="Copy">
+                                        <button class="dp-btn-icon" onclick="copySubscriptionToken('{{jsString this.id}}')" title="Copy">
                                             <i class="bi bi-clipboard"></i>
                                         </button>
                                     </div>

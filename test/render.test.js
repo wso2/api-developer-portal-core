@@ -468,7 +468,7 @@ test('manage keys buttons read key details from data attributes', () => {
         assert.ok(!handler.includes('cs-prod'), `a handler should read the consumer secret from the page: ${handler}`);
     }
 
-    const expected = '[&quot;&lt;b&gt;zz-scope&lt;/b&gt; it&#x27;s&quot;]';
+    const expected = '[&quot;\\u003cb\\u003ezz-scope\\u003c/b\\u003e it\\u0027s&quot;]';
     assert.ok(html.includes(`data-subscribed-scopes="${expected}"`), 'the scopes should be kept in a data attribute');
     assert.ok(html.includes('onclick="generateOauthKeyFromButton(this)"'), 'the token buttons should read their own data');
     assert.ok(html.includes('this.dataset.subscribedScopes'), 'the API key buttons should read scopes from data');
