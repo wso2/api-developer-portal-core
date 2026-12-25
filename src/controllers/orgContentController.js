@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2024, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,17 +11,16 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
-/* eslint-disable no-undef */
 const path = require('path');
 const fs = require('fs');
-const Handlebars = require('handlebars');
 const logger = require('../config/logger');
 const { logUserAction } = require('../middlewares/auditLogger');
 const { renderTemplate, renderTemplateFromAPI } = require('../utils/util');
+const { renderPortalTemplate } = require('../utils/templateEngine');
 const { trackHomePageVisit } = require('../utils/telemetry');
 const config = require(process.cwd() + '/config.json');
 const constants = require('../utils/constants');
@@ -42,11 +41,8 @@ const loadOrganizationContent = async (req, res) => {
 }
 const loadDefaultLandingPage = async (req, res) => {
 
-    let html = "";
     const completeTemplatePath = path.join(require.main.filename, '../pages/default-home/page.hbs');
-    const templateResponse = await fs.readFileSync(completeTemplatePath, constants.CHARSET_UTF8);
-    const template = await Handlebars.compile(templateResponse);
-    html = template();
+    const html = renderPortalTemplate(fs.readFileSync(completeTemplatePath, constants.CHARSET_UTF8), {});
     
     // Track home page visit telemetry for default landing page
     trackHomePageVisit({
@@ -90,7 +86,7 @@ const loadOrgContentFromAPI = async (req, res) => {
                 isAdmin: req.user.isAdmin,
             }
         }
-        templateContent = {
+        const templateContent = {
             devportalMode: devportalMode,
             baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + req.params.viewName,
             profile: req.isAuthenticated() ? profile : null
@@ -109,11 +105,10 @@ const loadOrgContentFromAPI = async (req, res) => {
         });
         const templateContent = {
             devportalMode: devportalMode,
-            baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
+            baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + req.params.viewName,
             errorMessage: constants.ERROR_MESSAGE.COMMON_ERROR_MESSAGE,
         }
         html = renderTemplate('../pages/error-page/page.hbs', "./src/defaultContent/" + 'layout/main.hbs', templateContent, true);
-        return res.send(html);
     }
     return html;
 }

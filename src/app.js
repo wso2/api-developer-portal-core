@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2024, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,17 +11,16 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
-/* eslint-disable no-undef */
 const express = require('express');
-const { engine } = require('express-handlebars');
 const passport = require('passport');
 const session = require('express-session');
 const pgSession = require('connect-pg-simple')(session);
 const { Pool } = require('pg');
+const crypto = require('crypto');
 const path = require('path');
 const http = require('http');
 const https = require('https');
@@ -38,9 +37,7 @@ const customContent = require('./routes/customPageRoute');
 const subscriptionsContent = require('./routes/subscriptionsContentRoute');
 const mcpRegistryRoute = require('./routes/mcpRegistryRoute');
 const config = require(process.cwd() + '/config.json');
-const Handlebars = require('handlebars');
 const constants = require("./utils/constants");
-const { registerHelpers: registerHandlebarsHelpers } = require("./utils/handlebarsHelpers");
 const designRoute = require('./routes/designModeRoute');
 const settingsRoute = require('./routes/configureRoute');
 const apiFlowsRoute = require('./routes/apiFlowsRoute');
@@ -54,8 +51,10 @@ const { v4: uuidv4 } = require('uuid');
 
 const lock = new AsyncLock();
 const app = express();
-// const secret = crypto.randomBytes(64).toString('hex');
-const sessionSecret = 'my-secret';
+// Every instance needs the same value. Without a configured one, it is derived from the
+// database secret, which all instances of a deployment share.
+const sessionSecret = secretConf.sessionSecret
+    || crypto.createHmac('sha256', String(secretConf.dbSecret)).update('devportal-session').digest('hex');
 const filePrefix = config.pathToContent;
 
 const SERVER_ID = uuidv4();
@@ -82,6 +81,7 @@ logger.info(`Starting server with ID: ${SERVER_ID}`);
 
 //PostgreSQL connection pool for session store
 
+let pool;
 if (config.advanced.dbSslDialectOption) {
     pool = new Pool({
         user: config.db.username,
@@ -101,20 +101,6 @@ if (config.advanced.dbSslDialectOption) {
     });
 }
 
-app.engine('.hbs', engine({
-    extname: '.hbs'
-}));
-
-app.set('view engine', 'hbs');
-
-// #region Register Handlebars helpers
-
-// Helper bodies live in src/utils/handlebarsHelpers.js so that templates can be
-// compiled outside a running server (see the render tests).
-registerHandlebarsHelpers(Handlebars);
-
-// #endregion
-
 app.use(session({
     store: new pgSession({
         pool: pool,
@@ -125,8 +111,12 @@ app.use(session({
     secret: sessionSecret,
     resave: false,
     saveUninitialized: true,
+    // The proxy in front reports whether the visitor's connection is HTTPS.
+    proxy: true,
     cookie: {
-        secure: false,
+        secure: 'auto',
+        httpOnly: true,
+        sameSite: 'lax',
         maxAge: 60 * 60 * 1000,
     },
 }));
@@ -415,8 +405,6 @@ app.use((req, res) => {
 });
 
 app.use( (err, req, res, next) => {
-    Handlebars.registerPartial('header', '');
-    Handlebars.registerPartial('sidebar', '');
     logger.error('Application error', { 
         error: err.message, 
         stack: err.stack,
@@ -430,18 +418,19 @@ app.use( (err, req, res, next) => {
         errorMessage: "Oops! Something went wrong",
         profile: typeof req.isAuthenticated === 'function' && req.isAuthenticated() ? req.user : null,
     }
-    let html = "";
     if (err.status === 401) {
         req.session.destroy((err) => {
             if (err) {
-                return res.status(500).send("Logout failed");
+                logger.error('Session could not be ended', { error: err.message, operation: 'expressErrorHandler' });
             }
         });
         templateContent.errorMessage = constants.ERROR_MESSAGE.COMMON_AUTH_ERROR_MESSAGE;
-        html = util.renderTemplate('../pages/error-page/page.hbs', 'src/pages/error-layout/main.hbs', templateContent, true);
-    } else {
-        html = util.renderTemplate('../pages/error-page/page.hbs', 'src/pages/error-layout/main.hbs', templateContent, true);
+    } else if (err.status === 404) {
+        templateContent.errorMessage = constants.ERROR_MESSAGE.COMMON_PAGE_NOT_FOUND_ERROR_MESSAGE;
     }
+    // This page stands on its own, without the portal's header and sidebar.
+    const withoutNavigation = { header: () => '', sidebar: () => '' };
+    const html = util.renderTemplate('../pages/error-page/page.hbs', 'src/pages/error-layout/main.hbs', templateContent, true, withoutNavigation);
     res.status(err.status || 500).send(`
       ${html}
     `);

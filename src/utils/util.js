@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2024, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,21 +11,20 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
-/* eslint-disable no-undef */
 const path = require('path');
 const fs = require('fs');
 const { renderMarkdown, sanitizeSVG } = require('./sanitizer');
-const Handlebars = require('handlebars');
 const logger = require('../config/logger');
 const { CustomError } = require('../utils/errors/customErrors');
 const adminDao = require('../dao/admin');
 const constants = require('../utils/constants');
 const { validateScripts } = require('./scriptValidation');
 const { toTemplateProfile } = require('./templateProfile');
+const { renderPortalTemplate, renderStoredMarkup, renderStoredText } = require('./templateEngine');
 const unzipper = require('unzipper');
 const axios = require('axios');
 const qs = require('qs');
@@ -51,7 +50,28 @@ async function loadMarkdown(filename, dirName) {
 };
 
 
-function renderTemplate(templatePath, layoutPath, templateContent, isTechnical) {
+/* The layout receives these four values and nothing else from the page. */
+function pageContexts(templateContent) {
+    const showApiWorkflowsNav = config.features?.apiWorkflows?.enabled === true;
+    const profile = toTemplateProfile(templateContent.profile);
+    return {
+        page: { ...templateContent, profile, showApiWorkflowsNav },
+        layout: { portalConfigs: config.portalConfigs, profile, showApiWorkflowsNav },
+    };
+}
+
+/** Renders a page inside a layout, both from the portal's own files. */
+function renderPortalPage(pageSource, layoutSource, templateContent, partials) {
+    const contexts = pageContexts(templateContent);
+    const body = renderPortalTemplate(pageSource, contexts.page, partials);
+    return renderPortalTemplate(layoutSource, { ...contexts.layout, body }, partials);
+}
+
+/**
+ * @param {Object<string, Function>} [partials] partials for this render only, for example
+ *        `{ 'api-content': () => html }`. They win over the portal's own ones.
+ */
+function renderTemplate(templatePath, layoutPath, templateContent, isTechnical, partials) {
 
     let completeTemplatePath;
     if (isTechnical) {
@@ -61,26 +81,13 @@ function renderTemplate(templatePath, layoutPath, templateContent, isTechnical) 
     }
 
     const templateResponse = fs.readFileSync(completeTemplatePath, constants.CHARSET_UTF8);
-    const completeLayoutPath = path.join(process.cwd(), layoutPath);
-    const layoutResponse = fs.readFileSync(completeLayoutPath, constants.CHARSET_UTF8)
-
-    const template = Handlebars.compile(templateResponse.toString());
-    const layout = Handlebars.compile(layoutResponse.toString());
-
-    const showApiWorkflowsNav = config.features?.apiWorkflows?.enabled === true;
-    const profile = toTemplateProfile(templateContent.profile);
-    const enrichedContent = { ...templateContent, profile, showApiWorkflowsNav };
-    return layout({
-        body: template(enrichedContent),
-        portalConfigs: config.portalConfigs,
-        profile,
-        showApiWorkflowsNav,
-    });
+    const layoutResponse = fs.readFileSync(path.join(process.cwd(), layoutPath), constants.CHARSET_UTF8);
+    return renderPortalPage(templateResponse, layoutResponse, templateContent, partials);
 }
 
 async function loadLayoutFromAPI(orgID, viewName) {
 
-    var layoutContent = await adminDao.getOrgContent({
+    const layoutContent = await adminDao.getOrgContent({
         orgId: orgID,
         fileType: constants.FILE_TYPE.LAYOUT,
         fileName: constants.FILE_NAME.MAIN,
@@ -95,7 +102,7 @@ async function loadLayoutFromAPI(orgID, viewName) {
 
 async function loadTemplateFromAPI(orgID, filePath, viewName) {
 
-    var templateContent = await adminDao.getOrgContent({
+    const templateContent = await adminDao.getOrgContent({
         orgId: orgID,
         filePath: filePath,
         fileType: constants.FILE_TYPE.TEMPLATE,
@@ -105,97 +112,85 @@ async function loadTemplateFromAPI(orgID, filePath, viewName) {
     return templateContent ? templateContent.FILE_CONTENT.toString(constants.CHARSET_UTF8) : "";
 }
 
+/** The default layout, pointing at the organization's own stylesheets when it has any. */
+async function loadDefaultLayout(orgID, viewName) {
+    const layout = fs.readFileSync(path.join(process.cwd(), filePrefix + 'layout/main.hbs'), constants.CHARSET_UTF8);
+    const styleContent = await adminDao.getOrgContent({ orgId: orgID, fileType: 'style', viewName: viewName, fileName: 'main.css' });
+    return styleContent
+        ? layout.replace(/\/styles\//g, `${constants.ROUTE.DEVPORTAL_ASSETS_BASE_PATH}${orgID}/views/${viewName}/layout?fileType=style&fileName=`)
+        : layout;
+}
+
 /**
- * @param {object} [runtimeOptions] Handlebars runtime options for the page template,
- *        for example `{ partials: { 'api-content': () => html } }`. Partials given here
- *        apply to this render only and win over the globally registered ones.
+ * @param {Object<string, Function>} [partials] see renderTemplate
  */
-async function renderTemplateFromAPI(templateContent, orgID, orgName, filePath, viewName, runtimeOptions) {
+async function renderTemplateFromAPI(templateContent, orgID, orgName, filePath, viewName, partials) {
 
     const templateResponse = fs.readFileSync(path.join(process.cwd(), filePrefix + filePath + '/page.hbs'), constants.CHARSET_UTF8);
-    const completeLayoutPath = path.join(process.cwd(), filePrefix + 'layout/main.hbs');
-
-    layoutResponse = fs.readFileSync(completeLayoutPath, constants.CHARSET_UTF8);
-    const styleContent = await adminDao.getOrgContent({ orgId: orgID, fileType: 'style', viewName: viewName, fileName: 'main.css' });
-    if (styleContent) {
-        layoutResponse = layoutResponse.replace(/\/styles\//g, `${constants.ROUTE.DEVPORTAL_ASSETS_BASE_PATH}${orgID}/views/${viewName}/layout?fileType=style&fileName=`);
-    }
-
-    const template = Handlebars.compile(templateResponse.toString());
-    const layout = Handlebars.compile(layoutResponse.toString());
-
-    const showApiWorkflowsNav = config.features?.apiWorkflows?.enabled === true;
-    const profile = toTemplateProfile(templateContent.profile);
-    const enrichedContent = { ...templateContent, profile, showApiWorkflowsNav };
-    return layout({
-        body: template(enrichedContent, runtimeOptions),
-        portalConfigs: config.portalConfigs,
-        profile,
-        showApiWorkflowsNav,
-    });
-
+    const layoutResponse = await loadDefaultLayout(orgID, viewName);
+    return renderPortalPage(templateResponse, layoutResponse, templateContent, partials);
 }
 
-async function renderLlmsTxt(templateContent, orgID, viewName) {
+/*
+ * Renders a text page (Markdown, llms.txt). The organization can store its own version of
+ * the partial that holds the content; the default one is used when that fails to render.
+ */
+async function renderTextPage(templateContent, orgID, viewName, pagePath, partialName) {
 
-    const dbPartial = await adminDao.getOrgContent({
-        orgId: orgID,
-        fileType: 'partial',
-        viewName: viewName,
-        fileName: 'llms-txt.hbs'
-    });
-    const partialSource = dbPartial
-        ? dbPartial.FILE_CONTENT.toString(constants.CHARSET_UTF8)
-        : fs.readFileSync(
-            path.join(process.cwd(), filePrefix + 'pages/llms-txt/partials/llms-txt.hbs'),
-            constants.CHARSET_UTF8
-        );
-    Handlebars.registerPartial('llms-txt', partialSource);
-
-    const pageSource = fs.readFileSync(
-        path.join(process.cwd(), filePrefix + 'pages/llms-txt/page.hbs'),
-        constants.CHARSET_UTF8
-    );
-    return Handlebars.compile(pageSource)(templateContent);
-}
-
-async function renderMarkdownTemplateFromAPI(templateContent, orgID, filePath, viewName) {
-
-    const partialName = path.basename(filePath) + '-md';
-    const dbPartial = await adminDao.getOrgContent({
+    const stored = await adminDao.getOrgContent({
         orgId: orgID,
         fileType: 'partial',
         viewName: viewName,
         fileName: partialName + '.hbs'
     });
-    const partialSource = dbPartial
-        ? dbPartial.FILE_CONTENT.toString(constants.CHARSET_UTF8)
-        : fs.readFileSync(
-            path.join(process.cwd(), filePrefix + filePath + '/partials/' + partialName + '.hbs'),
-            constants.CHARSET_UTF8
-        );
-    Handlebars.registerPartial(partialName, partialSource);
-
-    const pageSource = fs.readFileSync(
-        path.join(process.cwd(), filePrefix + filePath + '/page-md.hbs'),
-        constants.CHARSET_UTF8
-    );
-    return Handlebars.compile(pageSource)(templateContent);
+    const partials = {};
+    if (stored) {
+        try {
+            const text = renderStoredText(stored.FILE_CONTENT.toString(constants.CHARSET_UTF8), templateContent);
+            partials[partialName] = () => text;
+        } catch (error) {
+            logger.warn('Stored text template could not be rendered, using the default one', {
+                orgID, viewName, partial: partialName, error: error.message
+            });
+        }
+    }
+    const pageSource = fs.readFileSync(path.join(process.cwd(), filePrefix + pagePath), constants.CHARSET_UTF8);
+    return renderPortalTemplate(pageSource, templateContent, partials);
 }
 
-async function renderGivenTemplate(templatePage, layoutPage, templateContent) {
+async function renderLlmsTxt(templateContent, orgID, viewName) {
+    return renderTextPage(templateContent, orgID, viewName, 'pages/llms-txt/page.hbs', 'llms-txt');
+}
 
-    const template = Handlebars.compile(templatePage.toString());
-    const layout = Handlebars.compile(layoutPage.toString());
-    const showApiWorkflowsNav = config.features?.apiWorkflows?.enabled === true;
-    const profile = toTemplateProfile(templateContent.profile);
-    const enrichedContent = { ...templateContent, profile, showApiWorkflowsNav };
-    return layout({
-        body: template(enrichedContent),
-        portalConfigs: config.portalConfigs,
-        profile,
-        showApiWorkflowsNav,
-    });
+async function renderMarkdownTemplateFromAPI(templateContent, orgID, filePath, viewName) {
+    return renderTextPage(templateContent, orgID, viewName, filePath + '/page-md.hbs', path.basename(filePath) + '-md');
+}
+
+/**
+ * Renders a page from the portal inside the layout given as source.
+ *
+ * @param {object} [options]
+ * @param {boolean} [options.portalLayout] the layout is one of the portal's own files. By
+ *        default it is taken as the organization's stored layout; the default layout is
+ *        used when that one cannot be rendered.
+ */
+async function renderGivenTemplate(templatePage, layoutPage, templateContent, { portalLayout = false } = {}) {
+
+    const pageSource = templatePage.toString();
+    if (portalLayout) {
+        return renderPortalPage(pageSource, layoutPage.toString(), templateContent);
+    }
+    const contexts = pageContexts(templateContent);
+    const body = renderPortalTemplate(pageSource, contexts.page);
+    try {
+        return renderStoredMarkup(layoutPage.toString(), contexts.layout, body);
+    } catch (error) {
+        logger.warn('Stored theme layout could not be rendered, using the default one', {
+            error: error.description || error.message
+        });
+        const layout = fs.readFileSync(path.join(process.cwd(), filePrefix + 'layout/main.hbs'), constants.CHARSET_UTF8);
+        return renderPortalTemplate(layout, { ...contexts.layout, body });
+    }
 }
 
 function getErrors(errors) {
@@ -417,7 +412,7 @@ const getAPIFileContent = (directory) => {
     filenames.forEach((filename) => {
         if (!(filename === '.DS_Store')) {
             let fileContent = fs.readFileSync(path.join(directory, filename), 'utf8');
-            // API landing content is compiled and injected into the portal page, so
+            // API landing content is rendered and injected into the portal page, so
             // it is held to the same script allow-list as uploaded themes.
             const extension = path.extname(filename).toLowerCase();
             if (extension === constants.FILE_EXTENSIONS.HBS || extension === constants.FILE_EXTENSIONS.HTML) {
@@ -1077,22 +1072,6 @@ function resolveApiType(apiType) {
     return resolvedType;
 }
 
-function filterAllowedAPIs(searchResults, allowedAPIs) {
-
-    searchResults = searchResults.filter(api => {
-        const gatewayVendor = api?.apiInfo?.gatewayVendor || 'wso2';
-        if (constants.FEDERATED_GATEWAY_VENDORS.includes(gatewayVendor)) {
-            return true;
-        }
-        // MCP servers published via the registry have no referenceID – skip control plane check
-        if (api?.apiInfo?.apiType === constants.API_TYPE.MCP && !api.apiReferenceID) {
-            return true;
-        }
-        return allowedAPIs.some(allowedAPI => api.apiReferenceID === allowedAPI.id);
-    });
-    return searchResults;
-}
-
 const enforcePortalMode = async (req, res, next) => {
     const orgDetails = await adminDao.getOrganization(req.params.orgName);
     const portalMode = orgDetails.ORG_CONFIG?.devportalMode || constants.DEVPORTAL_MODE.DEFAULT;
@@ -1193,7 +1172,6 @@ module.exports = {
     readDocFiles,
     findFileByNameRecursive,
     unzipDirectory,
-    filterAllowedAPIs,
     enforcePortalMode,
     isAiDisabledForPortal,
     isImageFile,

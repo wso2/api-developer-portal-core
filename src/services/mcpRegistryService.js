@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2026, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -15,7 +15,6 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-/* eslint-disable no-undef */
 const { Sequelize, Op } = require('sequelize');
 const sequelize = require('../db/sequelize');
 const { APIMetadata } = require('../models/apiMetadata');
@@ -38,6 +37,20 @@ const REGISTRY_TO_DB_STATUS = {
     deprecated: 'DEPRECATED',
     deleted: 'DELETED'
 };
+
+/*
+ * What the public discovery endpoints list: public servers that are active, deprecated or,
+ * on request, deleted. Servers that are not published yet, or are private, stay out.
+ */
+function discoverable(orgId, includeDeleted) {
+    const statuses = Object.values(REGISTRY_TO_DB_STATUS).filter((status) => includeDeleted || status !== 'DELETED');
+    return {
+        ORG_ID: orgId,
+        API_TYPE: constants.API_TYPE.MCP,
+        STATUS: { [Op.in]: statuses },
+        VISIBILITY: { [Op.or]: [constants.API_VISIBILITY.PUBLIC, null] }
+    };
+}
 
 function normalizeLimit(limit) {
     const n = parseInt(limit, 10);
@@ -250,10 +263,7 @@ const listServers = async (req, res) => {
             }
         }
 
-        const where = { ORG_ID: orgId, API_TYPE: constants.API_TYPE.MCP };
-        if (!includeDeleted) {
-            where.STATUS = { [Op.ne]: 'DELETED' };
-        }
+        const where = discoverable(orgId, includeDeleted);
         if (search) {
             where[Op.or] = [
                 { API_NAME: { [Op.iLike]: `%${search}%` } },
@@ -294,10 +304,7 @@ const listVersions = async (req, res) => {
         const serverIdentifier = unescapeParam(decodeURIComponent(req.params.serverName));
         const includeDeleted = parseBool(req.query.include_deleted, false);
 
-        const baseWhere = { ORG_ID: orgId, API_TYPE: constants.API_TYPE.MCP };
-        if (!includeDeleted) {
-            baseWhere.STATUS = { [Op.ne]: 'DELETED' };
-        }
+        const baseWhere = discoverable(orgId, includeDeleted);
 
         let rows = await APIMetadata.findAll({
             where: {

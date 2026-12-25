@@ -1,4 +1,22 @@
 /*
+ * Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
+ *
+ * Choreo Labs licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+/*
  * Every Handlebars helper a shipped template calls must actually be registered.
  *
  * An unregistered helper - including any (subexpression) - throws "Missing helper"
@@ -65,13 +83,14 @@ function helperCalls(source) {
 
 // The 32 app.js used to register inline, plus artifactTypesLabel for the home hero copy,
 // countWhere for the type-aware listing counts, isUnlimitedRate for the plan card's rate
-// limit and mcpServerConfig for the MCP config panel's JSON. Bump this deliberately when
+// limit, mcpServerConfig for the MCP config panel's JSON, and jsonText and jsString for
+// values written into scripts. Bump this deliberately when
 // adding a helper - the count exists to catch one going missing in the extraction, not
 // to forbid new ones.
 test('the helper module registers every helper app.js used to register inline', () => {
     const helpers = registeredHelpers();
     const custom = [...helpers].filter((h) => !BUILT_IN.has(h));
-    assert.strictEqual(custom.length, 36, `expected 36 custom helpers, got ${custom.length}: ${custom.sort().join(' ')}`);
+    assert.strictEqual(custom.length, 38, `expected 38 custom helpers, got ${custom.length}: ${custom.sort().join(' ')}`);
 });
 
 test('every helper called by a shipped template is registered', () => {

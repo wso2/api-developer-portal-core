@@ -1,3 +1,20 @@
+{{!--
+  Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
+
+  Choreo Labs licenses this file to you under the Apache License,
+  Version 2.0 (the "License"); you may not use this file except
+  in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing,
+  software distributed under the License is distributed on an
+  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  KIND, either express or implied.  See the License for the
+  specific language governing permissions and limitations
+  under the License.
+--}}
 {{!-- The empty state is always in the DOM, hidden while rows exist. subscriptions-page.js
       removes the last row's table container and then unhides this by id, so rendering it
       only in the {{else}} branch would leave the page blank after the final unsubscribe. --}}
@@ -74,10 +91,10 @@
                         {{#if (eq this.type 'TOKEN_BASED')}}
                         <div class="token-display d-flex align-items-center gap-1">
                             <code class="masked-token" id="list-token-{{this.id}}" data-revealed="false">****</code>
-                            <button class="btn btn-sm btn-link p-0" onclick="toggleListTokenVisibility('{{this.id}}')" title="Reveal">
+                            <button class="btn btn-sm btn-link p-0" onclick="toggleListTokenVisibility('{{jsString this.id}}')" title="Reveal">
                                 <i class="bi bi-eye"></i>
                             </button>
-                            <button class="btn btn-sm btn-link p-0" onclick="copySubscriptionToken('{{this.id}}')" title="Copy">
+                            <button class="btn btn-sm btn-link p-0" onclick="copySubscriptionToken('{{jsString this.id}}')" title="Copy">
                                 <i class="bi bi-clipboard"></i>
                             </button>
                         </div>
@@ -89,18 +106,18 @@
                         <div class="sub-actions">
                             {{#if (eq this.type 'TOKEN_BASED')}}
                             <button class="sub-action-btn sub-action-btn--toggle" title="{{#if (eq this.status 'ACTIVE')}}Deactivate{{else}}Activate{{/if}}"
-                                {{#unless @root.isReadOnlyMode}}onclick="toggleSubscriptionStatus('{{../orgID}}', '{{this.id}}', '{{#if (eq this.status "ACTIVE")}}INACTIVE{{else}}ACTIVE{{/if}}')"{{/unless}}
+                                {{#unless @root.isReadOnlyMode}}onclick="toggleSubscriptionStatus('{{jsString ../orgID}}', '{{jsString this.id}}', '{{#if (eq this.status "ACTIVE")}}INACTIVE{{else}}ACTIVE{{/if}}')"{{/unless}}
                                 {{#if @root.isReadOnlyMode}}disabled{{/if}}>
                                 {{#if (eq this.status 'ACTIVE')}}<i class="bi bi-pause-circle"></i>{{else}}<i class="bi bi-play-circle"></i>{{/if}}
                             </button>
                             <button class="sub-action-btn sub-action-btn--delete" title="Delete"
-                                {{#unless @root.isReadOnlyMode}}onclick="prepareDeleteSubscription('{{../orgID}}', '{{this.id}}', 'TOKEN_BASED')"{{/unless}}
+                                {{#unless @root.isReadOnlyMode}}onclick="prepareDeleteSubscription('{{jsString ../orgID}}', '{{jsString this.id}}', 'TOKEN_BASED')"{{/unless}}
                                 {{#if @root.isReadOnlyMode}}disabled{{/if}}>
                                 <i class="bi bi-trash"></i>
                             </button>
                             {{else}}
                             <button class="sub-action-btn sub-action-btn--delete" title="Unsubscribe"
-                                {{#unless @root.isReadOnlyMode}}onclick="prepareDeleteSubscription('{{../orgID}}', '{{this.id}}', 'APP_BASED', '{{this.appId}}', '{{this.apiRefId}}')"{{/unless}}
+                                {{#unless @root.isReadOnlyMode}}onclick="prepareDeleteSubscription('{{jsString ../orgID}}', '{{jsString this.id}}', 'APP_BASED', '{{jsString this.appId}}', '{{jsString this.apiRefId}}')"{{/unless}}
                                 {{#if @root.isReadOnlyMode}}disabled{{/if}}>
                                 <i class="bi bi-trash"></i>
                             </button>
