@@ -1,3 +1,20 @@
+{{!--
+  Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
+
+  Choreo Labs licenses this file to you under the Apache License,
+  Version 2.0 (the "License"); you may not use this file except
+  in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing,
+  software distributed under the License is distributed on an
+  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  KIND, either express or implied.  See the License for the
+  specific language governing permissions and limitations
+  under the License.
+--}}
 <head>
   <link rel='stylesheet' href='/technical-styles/applications.css' />
   <script src='/technical-scripts/application-listing.js' defer></script>
@@ -51,7 +68,7 @@
       {{!-- Application cards --}}
       {{#applicationsMetadata}}
       <div class="app-card" id="app-card-{{id}}" data-id="{{id}}" data-name="{{name}}"
-        style="cursor:pointer;" onclick="window.location.href='{{../baseUrl}}/applications/{{id}}'">
+        style="cursor:pointer;" onclick="window.location.href='{{jsString ../baseUrl}}/applications/{{jsString id}}'">
 
         <div class="app-card-top">
           <span class="app-avatar">{{firstTwoLetters name}}</span>
@@ -69,7 +86,7 @@
         <div class="app-card-footer">
           <button type="button" class="app-delete-btn {{#if @root.isReadOnlyMode}}disabled{{/if}}"
             title="Delete application" id="trash-btn-{{id}}"
-            onclick="event.stopPropagation(); openWarningModal('deleteApplication', '{{id}}')">
+            onclick="event.stopPropagation(); openWarningModal('deleteApplication', '{{jsString id}}')">
             <i class="bi bi-trash"></i>
           </button>
         </div>

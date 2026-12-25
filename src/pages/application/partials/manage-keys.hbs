@@ -127,7 +127,7 @@
                                                     class='form-control' name="consumerKey-PRODUCTION"
                                                     value='{{keys.consumerKey}}' readonly disabled />
                                                 <button type="button" class="password-copy-btn"
-                                                    onclick="copyConsumerKey('consumer-key-{{../id}}-PRODUCTION-view')">
+                                                    onclick="copyConsumerKey('consumer-key-{{jsString ../id}}-PRODUCTION-view')">
                                                     <i class="bi bi-clipboard"></i>
                                                 </button>
                                             </div>
@@ -146,11 +146,11 @@
                                                     class='form-control' name="consumerSecret-PRODUCTION"
                                                     value='{{keys.consumerSecret}}' readonly disabled />
                                                 <button type="button" class="password-toggle-btn"
-                                                    onclick="togglePasswordVisibility('consumer-secret-{{../id}}-PRODUCTION-view')">
+                                                    onclick="togglePasswordVisibility('consumer-secret-{{jsString ../id}}-PRODUCTION-view')">
                                                     <i class="bi bi-eye"></i>
                                                 </button>
                                                 <button type="button" class="password-copy-btn"
-                                                    onclick="copyConsumerSecret('consumer-secret-{{../id}}-PRODUCTION-view')">
+                                                    onclick="copyConsumerSecret('consumer-secret-{{jsString ../id}}-PRODUCTION-view')">
                                                     <i class="bi bi-clipboard"></i>
                                                 </button>
                                             </div>
@@ -211,7 +211,7 @@
                                                 class="dp-btn dp-btn--primary {{#if @root.isReadOnlyMode}}disabled{{/if}}"
                                                 style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{/if}}"
                                                 data-subscriptions="{{ json ../../subAPIs }}"
-                                                onclick="generateApplicationKey('keysview-{{../id}}-PRODUCTION', '{{../../applicationMetadata.id}}', 'PRODUCTION', '{{../name}}', '{{../../applicationMetadata/name}}', this.getAttribute('data-subscriptions'), '{{../../orgID}}', 'consumer-key-{{../id}}-PRODUCTION', 'consumer-secret-{{../id}}-PRODUCTION')">
+                                                onclick="generateApplicationKey('keysview-{{jsString ../id}}-PRODUCTION', '{{jsString ../../applicationMetadata.id}}', 'PRODUCTION', '{{jsString ../name}}', '{{jsString ../../applicationMetadata/name}}', this.getAttribute('data-subscriptions'), '{{jsString ../../orgID}}', 'consumer-key-{{jsString ../id}}-PRODUCTION', 'consumer-secret-{{jsString ../id}}-PRODUCTION')">
                                                 <span class="button-normal-state">
                                                     <i class="bi bi-key me-1"></i> Generate Key
                                                 </span>
@@ -253,7 +253,7 @@
                                             <button class="dp-btn dp-btn--primary dp-btn--compact save-btn"
                                                 id="generateKeyBtn-PRODUCTION"
                                                 data-subscriptions="{{ json ../../subAPIs }}"
-                                                onclick="generateApplicationKey('keysview-{{../id}}-PRODUCTION', '{{../../applicationMetadata.id}}', 'PRODUCTION', '{{../name}}', '{{../../applicationMetadata/name}}', this.getAttribute('data-subscriptions'), '{{../../orgID}}', 'consumer-key-{{../id}}-PRODUCTION', 'consumer-secret-{{../id}}-PRODUCTION')"
+                                                onclick="generateApplicationKey('keysview-{{jsString ../id}}-PRODUCTION', '{{jsString ../../applicationMetadata.id}}', 'PRODUCTION', '{{jsString ../name}}', '{{jsString ../../applicationMetadata/name}}', this.getAttribute('data-subscriptions'), '{{jsString ../../orgID}}', 'consumer-key-{{jsString ../id}}-PRODUCTION', 'consumer-secret-{{jsString ../id}}-PRODUCTION')"
                                                 title="Save">
                                                 <span class="button-normal-state"><i class="bi bi-check"></i></span>
                                                 <span class="button-loading-state" style="display: none;">
@@ -279,7 +279,7 @@
                                                     class='form-control' name="consumerKey-PRODUCTION"
                                                     value='{{keys.consumerKey}}' readonly disabled />
                                                 <button type="button" class="password-copy-btn"
-                                                    onclick="copyConsumerKey('consumer-key-{{../id}}-PRODUCTION-view')">
+                                                    onclick="copyConsumerKey('consumer-key-{{jsString ../id}}-PRODUCTION-view')">
                                                     <i class="bi bi-clipboard"></i>
                                                 </button>
                                             </div>
@@ -298,11 +298,11 @@
                                                     class='form-control' name="consumerSecret-PRODUCTION"
                                                     value='{{keys.consumerSecret}}' readonly disabled />
                                                 <button type="button" class="password-toggle-btn"
-                                                    onclick="togglePasswordVisibility('consumer-secret-{{../id}}-PRODUCTION-view')">
+                                                    onclick="togglePasswordVisibility('consumer-secret-{{jsString ../id}}-PRODUCTION-view')">
                                                     <i class="bi bi-eye"></i>
                                                 </button>
                                                 <button type="button" class="password-copy-btn"
-                                                    onclick="copyConsumerSecret('consumer-secret-{{../id}}-PRODUCTION-view')">
+                                                    onclick="copyConsumerSecret('consumer-secret-{{jsString ../id}}-PRODUCTION-view')">
                                                     <i class="bi bi-clipboard"></i>
                                                 </button>
                                             </div>
@@ -398,11 +398,11 @@
                                                         data-index="{{@index}}">
                                                         <td style="width: 20%;">
                                                             <span
-                                                                onclick="window.location.href='{{@root.baseUrl}}/api/{{apiHandle}}'"
+                                                                onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString apiHandle}}'"
                                                                 class="text-truncate d-block"
                                                                 style="cursor: pointer;">{{name}}</span>
                                                         </td>
-                                                        <td onclick="window.location.href='{{@root.baseUrl}}/api/{{apiHandle}}'"
+                                                        <td onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString apiHandle}}'"
                                                             style="width: 20%; cursor: pointer;">
                                                             {{version}}
                                                         </td>
@@ -424,7 +424,7 @@
                                                                     id="regenerateKeyBtn-{{subID}}-PRODUCTION"
                                                                     data-scopes="{{json apiKeys.production.scopes}}"
                                                                     data-api-key-id="{{apiKeys.production.key.[0].id}}"
-                                                                    onclick="openWarningModal('regenerate', this.dataset.apiKeyId, '{{subID}}', '', '', 'PRODUCTION')"
+                                                                    onclick="openWarningModal('regenerate', this.dataset.apiKeyId, '{{jsString subID}}', '', '', 'PRODUCTION')"
                                                                     style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{else}}{{#if apiKeys.production.key}}display:inline-flex;{{else}}display:none;{{/if}}{{/if}}">
                                                                     <span class="button-normal-state">
                                                                         <i class="bi bi-key me-1"></i> Regenerate
@@ -440,7 +440,7 @@
                                                                 <button
                                                                     class="dp-btn dp-btn--danger api-key-revoke {{#if @root.isReadOnlyMode}}disabled{{/if}}"
                                                                     data-api-key-id="{{apiKeys.production.key.[0].id}}"
-                                                                    onclick="openWarningModal('revoke', this.dataset.apiKeyId, '{{subID}}', '{{../applicationMetadata.id}}', '{{refID}}', 'PRODUCTION')"
+                                                                    onclick="openWarningModal('revoke', this.dataset.apiKeyId, '{{jsString subID}}', '{{jsString ../applicationMetadata.id}}', '{{jsString refID}}', 'PRODUCTION')"
                                                                     id="revokeKeyBtn-{{subID}}-PRODUCTION"
                                                                     style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{else}}{{#if apiKeys.production.key}}display: inline-flex;{{else}}display: none;{{/if}}{{/if}}">
                                                                     <span class="button-normal-state">
@@ -460,7 +460,7 @@
                                                                     style="{{#if apiKeys.production.key}}display: none;{{else}}display: inline-flex;{{/if}}"
                                                                     data-app-ref-id=""
                                                                     data-subscribed-scopes="{{json scopes}}"
-                                                                    onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../subAPIsForApplicationKeys}}', this.dataset.subscribedScopes, 'PRODUCTION')">
+                                                                    onclick="openApiKeyNameModal('{{jsString projectId}}', '{{jsString refID}}', '{{jsString policyName}}', '{{jsString ../applicationMetadata.appMap.[0].appRefID}}', '{{jsString ../applicationMetadata.id}}', '{{jsString subID}}', '{{jsString (getSubIDs ../subAPIsForApplicationKeys)}}', this.dataset.subscribedScopes, 'PRODUCTION')">
                                                                     <span class="button-normal-state">
                                                                         <i class="bi bi-key me-1"></i> Generate Key
                                                                     </span>
@@ -487,11 +487,11 @@
                                                         data-index="{{@index}}">
                                                         <td style="width: 20%;">
                                                             <span
-                                                                onclick="window.location.href='{{@root.baseUrl}}/api/{{apiHandle}}'"
+                                                                onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString apiHandle}}'"
                                                                 class="text-truncate d-block"
                                                                 style="cursor: pointer;">{{name}}</span>
                                                         </td>
-                                                        <td onclick="window.location.href='{{@root.baseUrl}}/api/{{apiHandle}}'"
+                                                        <td onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString apiHandle}}'"
                                                             style="width: 20%; cursor: pointer;">
                                                             {{version}}
                                                         </td>
@@ -512,7 +512,7 @@
                                                                     id="regenerateKeyBtn-{{subID}}-PRODUCTION"
                                                                     data-scopes="{{json apiKeys.production.scopes}}"
                                                                     data-api-key-id="{{apiKeys.production.key.[0].id}}"
-                                                                    onclick="openWarningModal('regenerate', this.dataset.apiKeyId, '{{subID}}', '', '', 'PRODUCTION')"
+                                                                    onclick="openWarningModal('regenerate', this.dataset.apiKeyId, '{{jsString subID}}', '', '', 'PRODUCTION')"
                                                                     style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{else}}{{#if apiKeys.production.key}}display:inline-flex;{{else}}display:none;{{/if}}{{/if}}">
                                                                     <span class="button-normal-state">
                                                                         <i class="bi bi-key me-1"></i> Regenerate
@@ -528,7 +528,7 @@
                                                                 <button
                                                                     class="dp-btn dp-btn--danger api-key-revoke {{#if @root.isReadOnlyMode}}disabled{{/if}}"
                                                                     data-api-key-id="{{apiKeys.production.key.[0].id}}"
-                                                                    onclick="openWarningModal('revoke', this.dataset.apiKeyId, '{{subID}}', '{{../applicationMetadata.id}}', '{{refID}}', 'PRODUCTION')"
+                                                                    onclick="openWarningModal('revoke', this.dataset.apiKeyId, '{{jsString subID}}', '{{jsString ../applicationMetadata.id}}', '{{jsString refID}}', 'PRODUCTION')"
                                                                     id="revokeKeyBtn-{{subID}}-PRODUCTION"
                                                                     style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{else}}{{#if apiKeys.production.key}}display: inline-flex;{{else}}display: none;{{/if}}{{/if}}">
                                                                     <span class="button-normal-state">
@@ -548,7 +548,7 @@
                                                                     style="{{#if apiKeys.production.key}}display: none;{{else}}display: inline-flex;{{/if}}"
                                                                     data-app-ref-id=""
                                                                     data-subscribed-scopes="{{json scopes}}"
-                                                                    onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../platformSubscriptionsForApplicationKeys}}', this.dataset.subscribedScopes, 'PRODUCTION')">
+                                                                    onclick="openApiKeyNameModal('{{jsString projectId}}', '{{jsString refID}}', '{{jsString policyName}}', '{{jsString ../applicationMetadata.appMap.[0].appRefID}}', '{{jsString ../applicationMetadata.id}}', '{{jsString subID}}', '{{jsString (getSubIDs ../platformSubscriptionsForApplicationKeys)}}', this.dataset.subscribedScopes, 'PRODUCTION')">
                                                                     <span class="button-normal-state">
                                                                         <i class="bi bi-key me-1"></i> Generate Key
                                                                     </span>
@@ -573,11 +573,11 @@
                                                         data-index="{{@index}}">
                                                         <td style="width: 20%;">
                                                             <span
-                                                                onclick="window.location.href='{{@root.baseUrl}}/api/{{apiHandle}}'"
+                                                                onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString apiHandle}}'"
                                                                 class="text-truncate d-block"
                                                                 style="cursor: pointer;">{{name}}</span>
                                                         </td>
-                                                        <td onclick="window.location.href='{{@root.baseUrl}}/api/{{apiHandle}}'"
+                                                        <td onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString apiHandle}}'"
                                                             style="width: 20%; cursor: pointer;">
                                                             {{version}}
                                                         </td>
@@ -598,7 +598,7 @@
                                                                     id="regenerateKeyBtn-{{subID}}-PRODUCTION"
                                                                     data-scopes="{{json apiKeys.production.scopes}}"
                                                                     data-api-key-id="{{apiKeys.production.key.[0].id}}"
-                                                                    onclick="openWarningModal('regenerate', this.dataset.apiKeyId, '{{subID}}', '', '', 'PRODUCTION')"
+                                                                    onclick="openWarningModal('regenerate', this.dataset.apiKeyId, '{{jsString subID}}', '', '', 'PRODUCTION')"
                                                                     style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{else}}{{#if apiKeys.production.key}}display:inline-flex;{{else}}display:none;{{/if}}{{/if}}">
                                                                     <span class="button-normal-state">
                                                                         <i class="bi bi-key me-1"></i> Regenerate
@@ -614,7 +614,7 @@
                                                                 <button
                                                                     class="dp-btn dp-btn--danger api-key-revoke {{#if @root.isReadOnlyMode}}disabled{{/if}}"
                                                                     data-api-key-id="{{apiKeys.production.key.[0].id}}"
-                                                                    onclick="openWarningModal('revoke', this.dataset.apiKeyId, '{{subID}}', '{{../applicationMetadata.id}}', '{{refID}}', 'PRODUCTION')"
+                                                                    onclick="openWarningModal('revoke', this.dataset.apiKeyId, '{{jsString subID}}', '{{jsString ../applicationMetadata.id}}', '{{jsString refID}}', 'PRODUCTION')"
                                                                     id="revokeKeyBtn-{{subID}}-PRODUCTION"
                                                                     style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{else}}{{#if apiKeys.production.key}}display: inline-flex;{{else}}display: none;{{/if}}{{/if}}">
                                                                     <span class="button-normal-state">
@@ -634,7 +634,7 @@
                                                                     style="{{#if apiKeys.production.key}}display: none;{{else}}display: inline-flex;{{/if}}"
                                                                     data-app-ref-id=""
                                                                     data-subscribed-scopes="{{json scopes}}"
-                                                                    onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../noSubPlatformAPIsForApplicationKeys}}', this.dataset.subscribedScopes, 'PRODUCTION')">
+                                                                    onclick="openApiKeyNameModal('{{jsString projectId}}', '{{jsString refID}}', '{{jsString policyName}}', '{{jsString ../applicationMetadata.appMap.[0].appRefID}}', '{{jsString ../applicationMetadata.id}}', '{{jsString subID}}', '{{jsString (getSubIDs ../noSubPlatformAPIsForApplicationKeys)}}', this.dataset.subscribedScopes, 'PRODUCTION')">
                                                                     <span class="button-normal-state">
                                                                         <i class="bi bi-key me-1"></i> Generate Key
                                                                     </span>
@@ -712,7 +712,7 @@
                                                         class='form-control' name="consumerKey-SANDBOX"
                                                         value='{{keys.consumerKey}}' readonly disabled />
                                                     <button type="button" class="password-copy-btn"
-                                                        onclick="copyConsumerKey('consumer-key-{{../id}}-SANDBOX-view')">
+                                                        onclick="copyConsumerKey('consumer-key-{{jsString ../id}}-SANDBOX-view')">
                                                         <i class="bi bi-clipboard"></i>
                                                     </button>
                                                 </div>
@@ -731,11 +731,11 @@
                                                         class='form-control' name="consumerSecret-SANDBOX"
                                                         value='{{keys.consumerSecret}}' readonly disabled />
                                                     <button type="button" class="password-toggle-btn"
-                                                        onclick="togglePasswordVisibility('consumer-secret-{{../id}}-SANDBOX-view')">
+                                                        onclick="togglePasswordVisibility('consumer-secret-{{jsString ../id}}-SANDBOX-view')">
                                                         <i class="bi bi-eye"></i>
                                                     </button>
                                                     <button type="button" class="password-copy-btn"
-                                                        onclick="copyConsumerSecret('consumer-secret-{{../id}}-SANDBOX-view')">
+                                                        onclick="copyConsumerSecret('consumer-secret-{{jsString ../id}}-SANDBOX-view')">
                                                         <i class="bi bi-clipboard"></i>
                                                     </button>
                                                 </div>
@@ -796,7 +796,7 @@
                                                     class="dp-btn dp-btn--primary {{#if @root.isReadOnlyMode}}disabled{{/if}}"
                                                     style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{/if}}"
                                                     data-subscriptions="{{ json ../../subAPIs }}"
-                                                    onclick="generateApplicationKey('keysview-{{../id}}-SANDBOX', '{{../../applicationMetadata.id}}', 'SANDBOX', '{{../name}}', '{{../../applicationMetadata/name}}', this.getAttribute('data-subscriptions'), '{{../../orgID}}', 'consumer-key-{{../id}}-SANDBOX', 'consumer-secret-{{../id}}-SANDBOX')">
+                                                    onclick="generateApplicationKey('keysview-{{jsString ../id}}-SANDBOX', '{{jsString ../../applicationMetadata.id}}', 'SANDBOX', '{{jsString ../name}}', '{{jsString ../../applicationMetadata/name}}', this.getAttribute('data-subscriptions'), '{{jsString ../../orgID}}', 'consumer-key-{{jsString ../id}}-SANDBOX', 'consumer-secret-{{jsString ../id}}-SANDBOX')">
                                                     <span class="button-normal-state">
                                                         <i class="bi bi-key me-1"></i> Generate Key
                                                     </span>
@@ -838,7 +838,7 @@
                                                 <button class="dp-btn dp-btn--primary dp-btn--compact save-btn"
                                                     id="generateKeyBtn-SANDBOX"
                                                     data-subscriptions="{{ json ../../subAPIs }}"
-                                                    onclick="generateApplicationKey('keysview-{{../id}}-SANDBOX', '{{../../applicationMetadata.id}}', 'SANDBOX', '{{../name}}', '{{../../applicationMetadata/name}}', this.getAttribute('data-subscriptions'), '{{../../orgID}}', 'consumer-key-{{../id}}-SANDBOX', 'consumer-secret-{{../id}}-SANDBOX')"
+                                                    onclick="generateApplicationKey('keysview-{{jsString ../id}}-SANDBOX', '{{jsString ../../applicationMetadata.id}}', 'SANDBOX', '{{jsString ../name}}', '{{jsString ../../applicationMetadata/name}}', this.getAttribute('data-subscriptions'), '{{jsString ../../orgID}}', 'consumer-key-{{jsString ../id}}-SANDBOX', 'consumer-secret-{{jsString ../id}}-SANDBOX')"
                                                     title="Save">
                                                     <span class="button-normal-state"><i class="bi bi-check"></i></span>
                                                     <span class="button-loading-state" style="display: none;">
@@ -865,7 +865,7 @@
                                                         class='form-control' name="consumerKey-SANDBOX"
                                                         value='{{keys.consumerKey}}' readonly disabled />
                                                     <button type="button" class="password-copy-btn"
-                                                        onclick="copyConsumerKey('consumer-key-{{../id}}-SANDBOX-view')">
+                                                        onclick="copyConsumerKey('consumer-key-{{jsString ../id}}-SANDBOX-view')">
                                                         <i class="bi bi-clipboard"></i>
                                                     </button>
                                                 </div>
@@ -884,11 +884,11 @@
                                                         class='form-control' name="consumerSecret-SANDBOX"
                                                         value='{{keys.consumerSecret}}' readonly disabled />
                                                     <button type="button" class="password-toggle-btn"
-                                                        onclick="togglePasswordVisibility('consumer-secret-{{../id}}-SANDBOX-view')">
+                                                        onclick="togglePasswordVisibility('consumer-secret-{{jsString ../id}}-SANDBOX-view')">
                                                         <i class="bi bi-eye"></i>
                                                     </button>
                                                     <button type="button" class="password-copy-btn"
-                                                        onclick="copyConsumerSecret('consumer-secret-{{../id}}-SANDBOX-view')">
+                                                        onclick="copyConsumerSecret('consumer-secret-{{jsString ../id}}-SANDBOX-view')">
                                                         <i class="bi bi-clipboard"></i>
                                                     </button>
                                                 </div>
@@ -982,11 +982,11 @@
                                                 <tr class="data-row" id="data-row-{{subID}}" data-index="{{@index}}">
                                                     <td style="width: 20%;">
                                                         <span
-                                                            onclick="window.location.href='{{@root.baseUrl}}/api/{{apiHandle}}'"
+                                                            onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString apiHandle}}'"
                                                             class="text-truncate d-block"
                                                             style="cursor: pointer;">{{name}}</span>
                                                     </td>
-                                                    <td onclick="window.location.href='{{@root.baseUrl}}/api/{{apiHandle}}'"
+                                                    <td onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString apiHandle}}'"
                                                         style="width: 20%; cursor: pointer;">{{version}}
                                                     </td>
                                                     <td id="policy_{{subID}}"
@@ -1007,7 +1007,7 @@
                                                                 id="regenerateKeyBtn-{{subID}}-SANDBOX"
                                                                 data-scopes="{{json apiKeys.sandbox.scopes}}"
                                                                 data-api-key-id="{{apiKeys.sandbox.key.[0].id}}"
-                                                                onclick="openWarningModal('regenerate', this.dataset.apiKeyId, '{{subID}}', '', '', 'SANDBOX')"
+                                                                onclick="openWarningModal('regenerate', this.dataset.apiKeyId, '{{jsString subID}}', '', '', 'SANDBOX')"
                                                                 style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{else}}{{#if apiKeys.sandbox.key}}display:inline-flex;{{else}}display:none;{{/if}}{{/if}}">
                                                                 <span class="button-normal-state">
                                                                     <i class="bi bi-key me-1"></i> Regenerate
@@ -1022,7 +1022,7 @@
                                                             <button
                                                                 class="dp-btn dp-btn--danger api-key-revoke {{#if @root.isReadOnlyMode}}disabled{{/if}}"
                                                                 data-api-key-id="{{apiKeys.sandbox.key.[0].id}}"
-                                                                onclick="openWarningModal('revoke', this.dataset.apiKeyId, '{{subID}}', '{{../applicationMetadata.id}}', '{{refID}}', 'SANDBOX')"
+                                                                onclick="openWarningModal('revoke', this.dataset.apiKeyId, '{{jsString subID}}', '{{jsString ../applicationMetadata.id}}', '{{jsString refID}}', 'SANDBOX')"
                                                                 id="revokeKeyBtn-{{subID}}-SANDBOX"
                                                                 style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{else}}{{#if apiKeys.sandbox.key}}display: inline-flex;{{else}}display: none;{{/if}}{{/if}}">
                                                                 <span class="button-normal-state">
@@ -1041,7 +1041,7 @@
                                                                 style="{{#if apiKeys.sandbox.key}}display: none;{{else}}display: inline-flex;{{/if}}"
                                                                 data-app-ref-id=""
                                                                 data-subscribed-scopes="{{json scopes}}"
-                                                                onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../subAPIsForApplicationKeys}}', this.dataset.subscribedScopes, 'SANDBOX')">
+                                                                onclick="openApiKeyNameModal('{{jsString projectId}}', '{{jsString refID}}', '{{jsString policyName}}', '{{jsString ../applicationMetadata.appMap.[0].appRefID}}', '{{jsString ../applicationMetadata.id}}', '{{jsString subID}}', '{{jsString (getSubIDs ../subAPIsForApplicationKeys)}}', this.dataset.subscribedScopes, 'SANDBOX')">
                                                                 <span class="button-normal-state">
                                                                     <i class="bi bi-key me-1"></i> Generate Key
                                                                 </span>
@@ -1067,11 +1067,11 @@
                                                     data-index="{{@index}}">
                                                     <td style="width: 20%;">
                                                         <span
-                                                            onclick="window.location.href='{{@root.baseUrl}}/api/{{apiHandle}}'"
+                                                            onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString apiHandle}}'"
                                                             class="text-truncate d-block"
                                                             style="cursor: pointer;">{{name}}</span>
                                                     </td>
-                                                    <td onclick="window.location.href='{{@root.baseUrl}}/api/{{apiHandle}}'"
+                                                    <td onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString apiHandle}}'"
                                                         style="width: 20%; cursor: pointer;">
                                                         {{version}}
                                                     </td>
@@ -1092,7 +1092,7 @@
                                                                 id="regenerateKeyBtn-{{subID}}-SANDBOX"
                                                                 data-scopes="{{json apiKeys.sandbox.scopes}}"
                                                                 data-api-key-id="{{apiKeys.sandbox.key.[0].id}}"
-                                                                onclick="openWarningModal('regenerate', this.dataset.apiKeyId, '{{subID}}', '', '', 'SANDBOX')"
+                                                                onclick="openWarningModal('regenerate', this.dataset.apiKeyId, '{{jsString subID}}', '', '', 'SANDBOX')"
                                                                 style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{else}}{{#if apiKeys.sandbox.key}}display:inline-flex;{{else}}display:none;{{/if}}{{/if}}">
                                                                 <span class="button-normal-state">
                                                                     <i class="bi bi-key me-1"></i> Regenerate
@@ -1107,7 +1107,7 @@
                                                             <button
                                                                 class="dp-btn dp-btn--danger api-key-revoke {{#if @root.isReadOnlyMode}}disabled{{/if}}"
                                                                 data-api-key-id="{{apiKeys.sandbox.key.[0].id}}"
-                                                                onclick="openWarningModal('revoke', this.dataset.apiKeyId, '{{subID}}', '{{../applicationMetadata.id}}', '{{refID}}', 'SANDBOX')"
+                                                                onclick="openWarningModal('revoke', this.dataset.apiKeyId, '{{jsString subID}}', '{{jsString ../applicationMetadata.id}}', '{{jsString refID}}', 'SANDBOX')"
                                                                 id="revokeKeyBtn-{{subID}}-SANDBOX"
                                                                 style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{else}}{{#if apiKeys.sandbox.key}}display: inline-flex;{{else}}display: none;{{/if}}{{/if}}">
                                                                 <span class="button-normal-state">
@@ -1126,7 +1126,7 @@
                                                                 style="{{#if apiKeys.sandbox.key}}display: none;{{else}}display: inline-flex;{{/if}}"
                                                                 data-app-ref-id=""
                                                                 data-subscribed-scopes="{{json scopes}}"
-                                                                onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../platformSubscriptionsForApplicationKeys}}', this.dataset.subscribedScopes, 'SANDBOX')">
+                                                                onclick="openApiKeyNameModal('{{jsString projectId}}', '{{jsString refID}}', '{{jsString policyName}}', '{{jsString ../applicationMetadata.appMap.[0].appRefID}}', '{{jsString ../applicationMetadata.id}}', '{{jsString subID}}', '{{jsString (getSubIDs ../platformSubscriptionsForApplicationKeys)}}', this.dataset.subscribedScopes, 'SANDBOX')">
                                                                 <span class="button-normal-state">
                                                                     <i class="bi bi-key me-1"></i> Generate Key
                                                                 </span>
@@ -1150,11 +1150,11 @@
                                                     data-index="{{@index}}">
                                                     <td style="width: 20%;">
                                                         <span
-                                                            onclick="window.location.href='{{@root.baseUrl}}/api/{{apiHandle}}'"
+                                                            onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString apiHandle}}'"
                                                             class="text-truncate d-block"
                                                             style="cursor: pointer;">{{name}}</span>
                                                     </td>
-                                                    <td onclick="window.location.href='{{@root.baseUrl}}/api/{{apiHandle}}'"
+                                                    <td onclick="window.location.href='{{jsString @root.baseUrl}}/api/{{jsString apiHandle}}'"
                                                         style="width: 20%; cursor: pointer;">
                                                         {{version}}
                                                     </td>
@@ -1175,7 +1175,7 @@
                                                                 id="regenerateKeyBtn-{{subID}}-SANDBOX"
                                                                 data-scopes="{{json apiKeys.sandbox.scopes}}"
                                                                 data-api-key-id="{{apiKeys.sandbox.key.[0].id}}"
-                                                                onclick="openWarningModal('regenerate', this.dataset.apiKeyId, '{{subID}}', '', '', 'SANDBOX')"
+                                                                onclick="openWarningModal('regenerate', this.dataset.apiKeyId, '{{jsString subID}}', '', '', 'SANDBOX')"
                                                                 style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{else}}{{#if apiKeys.sandbox.key}}display:inline-flex;{{else}}display:none;{{/if}}{{/if}}">
                                                                 <span class="button-normal-state">
                                                                     <i class="bi bi-key me-1"></i> Regenerate
@@ -1190,7 +1190,7 @@
                                                             <button
                                                                 class="dp-btn dp-btn--danger api-key-revoke {{#if @root.isReadOnlyMode}}disabled{{/if}}"
                                                                 data-api-key-id="{{apiKeys.sandbox.key.[0].id}}"
-                                                                onclick="openWarningModal('revoke', this.dataset.apiKeyId, '{{subID}}', '{{../applicationMetadata.id}}', '{{refID}}', 'SANDBOX')"
+                                                                onclick="openWarningModal('revoke', this.dataset.apiKeyId, '{{jsString subID}}', '{{jsString ../applicationMetadata.id}}', '{{jsString refID}}', 'SANDBOX')"
                                                                 id="revokeKeyBtn-{{subID}}-SANDBOX"
                                                                 style="{{#if @root.isReadOnlyMode}}pointer-events: none; opacity: 0.5;{{else}}{{#if apiKeys.sandbox.key}}display: inline-flex;{{else}}display: none;{{/if}}{{/if}}">
                                                                 <span class="button-normal-state">
@@ -1209,7 +1209,7 @@
                                                                 style="{{#if apiKeys.sandbox.key}}display: none;{{else}}display: inline-flex;{{/if}}"
                                                                 data-app-ref-id=""
                                                                 data-subscribed-scopes="{{json scopes}}"
-                                                                onclick="openApiKeyNameModal('{{projectId}}', '{{refID}}', '{{policyName}}', '{{../applicationMetadata.appMap.[0].appRefID}}', '{{../applicationMetadata.id}}', '{{subID}}', '{{getSubIDs ../noSubPlatformAPIsForApplicationKeys}}', this.dataset.subscribedScopes, 'SANDBOX')">
+                                                                onclick="openApiKeyNameModal('{{jsString projectId}}', '{{jsString refID}}', '{{jsString policyName}}', '{{jsString ../applicationMetadata.appMap.[0].appRefID}}', '{{jsString ../applicationMetadata.id}}', '{{jsString subID}}', '{{jsString (getSubIDs ../noSubPlatformAPIsForApplicationKeys)}}', this.dataset.subscribedScopes, 'SANDBOX')">
                                                                 <span class="button-normal-state">
                                                                     <i class="bi bi-key me-1"></i> Generate Key
                                                                 </span>

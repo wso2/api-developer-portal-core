@@ -24,7 +24,7 @@
             <div class="custom-modal-header dp-modal-head">
                 <h2 class="custom-modal-title dp-modal-title m-0">Access Token ({{keyType}})</h2>
                 <button type="button" class="dp-modal-close" data-bs-dismiss="modal" data-cyid="keysTokenModal-{{keyType}}-close"
-                    aria-label="Close" onclick="closeModal('keysTokenModal-{{keyType}}')"><i class="bi bi-x-lg"></i></button>
+                    aria-label="Close" onclick="closeModal('keysTokenModal-{{jsString keyType}}')"><i class="bi bi-x-lg"></i></button>
             </div>
             <div class="custom-modal-body">
                 <div class="container">
@@ -46,7 +46,7 @@
                                 <div class="token-card">
                                     <pre id="token_{{../name}}_{{keyType}}" class="token-text"></pre>
                                     <button id="copyButton_{{../name}}_{{keyType}}" class="copy-button" aria-label="Copy token"
-                                        type="button" onclick="copyToken('{{../name}}_{{keyType}}')">
+                                        type="button" onclick="copyToken('{{jsString ../name}}_{{jsString keyType}}')">
                                         <i class="bi bi-copy"></i>
                                     </button>
                                 </div>
@@ -58,7 +58,7 @@
                                 <div class="d-flex justify-content-end mt-4 mb-3"
                                     id="applicationKeyUpdateButtonContainer-{{keyType}}">
                                     <button class="dp-btn dp-btn--outline me-3" type="button"
-                                        onClick="closeModal('keysTokenModal-{{keyType}}')">
+                                        onClick="closeModal('keysTokenModal-{{jsString keyType}}')">
                                         Cancel
                                     </button>
                                     <button

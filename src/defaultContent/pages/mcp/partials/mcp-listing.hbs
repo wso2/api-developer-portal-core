@@ -1,20 +1,19 @@
 {{!--
- * Copyright (c) 2025, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
- *
- * WSO2 LLC. licenses this file to you under the Apache License,
- * Version 2.0 (the "License"); you may not use this file except
- * in compliance with the License.
- * You may obtain a copy of the License at
- *
- * http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing,
- * software distributed under the License is distributed on an
- * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
- * specific language governing permissions and limitations
- * under the License.
- */
+  Copyright (c) 2025-2026, Choreo Labs LLC. (https://choreolabs.com).
+
+  Choreo Labs licenses this file to you under the Apache License,
+  Version 2.0 (the "License"); you may not use this file except
+  in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing,
+  software distributed under the License is distributed on an
+  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  KIND, either express or implied.  See the License for the
+  specific language governing permissions and limitations
+  under the License.
 --}}
 
 <section class="apis-section">
@@ -74,7 +73,7 @@
 
           {{!-- This page has no click-delegation script, so navigation stays on inline
                 handlers rather than the data-href the API listing uses. --}}
-          <div class="api-card-top" onclick="window.location.href='{{../baseUrl}}/mcp/{{apiHandle}}'" style="cursor:pointer;">
+          <div class="api-card-top" onclick="window.location.href='{{jsString ../baseUrl}}/mcp/{{jsString apiHandle}}'" style="cursor:pointer;">
             {{#if apiInfo.apiImageMetadata.api-icon}}
             <img src="{{apiInfo.apiImageMetadata.api-icon}}" class="api-card-img" alt="{{or apiInfo.apiTitle apiInfo.apiName}}" />
             {{else}}
@@ -101,7 +100,7 @@
             </div>
           </div>
 
-          <p class="api-card-desc clamp2" onclick="window.location.href='{{../baseUrl}}/mcp/{{apiHandle}}'" style="cursor:pointer;">{{apiInfo.apiDescription}}</p>
+          <p class="api-card-desc clamp2" onclick="window.location.href='{{jsString ../baseUrl}}/mcp/{{jsString apiHandle}}'" style="cursor:pointer;">{{apiInfo.apiDescription}}</p>
 
           <div class="api-card-tags">
             {{#apiInfo.tags}}

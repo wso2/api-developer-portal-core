@@ -1,3 +1,20 @@
+{{!--
+  Copyright (c) 2025-2026, Choreo Labs LLC. (https://choreolabs.com).
+
+  Choreo Labs licenses this file to you under the Apache License,
+  Version 2.0 (the "License"); you may not use this file except
+  in compliance with the License.
+  You may obtain a copy of the License at
+
+  http://www.apache.org/licenses/LICENSE-2.0
+
+  Unless required by applicable law or agreed to in writing,
+  software distributed under the License is distributed on an
+  "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+  KIND, either express or implied.  See the License for the
+  specific language governing permissions and limitations
+  under the License.
+--}}
 {{#each keyManagersMetadata}}
 {{#if enabled}}
 {{#each applicationKeys}}
@@ -7,7 +24,7 @@
             <div class="custom-modal-header dp-modal-head">
                 <h2 class="custom-modal-title dp-modal-title m-0">Modify Credentials ({{keyType}})</h2>
                 <button type="button" class="dp-modal-close" data-bs-dismiss="modal" aria-label="Close"
-                    onclick="closeModal('keysModifyModal-{{keyType}}')"><i class="bi bi-x-lg"></i></button>
+                    onclick="closeModal('keysModifyModal-{{jsString keyType}}')"><i class="bi bi-x-lg"></i></button>
             </div>
             <div class="custom-modal-body">
                 <div id="keyUpdateErrorContainer-{{keyType}}" class="dp-note dp-note--danger" style="display: none;"></div>
@@ -18,8 +35,8 @@
                         <form
                             id='applicationKeyGenerateForm-{{../id}}-{{keyType}}'
                             onsubmit="event.preventDefault(); updateApplicationKey(this.id,
-                                '{{json ../../applicationMetadata.appMap}}', '{{keyType}}', '{{../name}}',
-                                '{{keys.keyMappingId}}', '{{keys.clientName}}');">
+                                '{{jsString (json ../../applicationMetadata.appMap)}}', '{{jsString keyType}}', '{{jsString ../name}}',
+                                '{{jsString keys.keyMappingId}}', '{{jsString keys.clientName}}');">
                             <div>
                                 <div class="row mb-2">
                                     <div class="col-md-4">
@@ -90,7 +107,7 @@
                                         <!-- Form field -->
                                         <div class="col-md-8">
                                             {{#if (eq ../type 'input')}}
-                                            <input type="text" name="additionalProperties.{{{../name}}}"
+                                            <input type="text" name="additionalProperties.{{../name}}"
                                                 id="{{../name}}-{{../../../../id}}-{{keyType}}"
                                                 class="form-control" value="{{propValue}}" {{#if
                                                 ../required}}required{{/if}} />
@@ -146,7 +163,7 @@
                         </form>
                         <!-- Add Update configuration button when consumer key exists -->
                         <div class="d-flex justify-content-end mt-4 mb-3" id="applicationKeyUpdateButtonContainer-{{keyType}}">
-                            <button class="dp-btn dp-btn--outline me-3" type="button" onClick="closeModal('keysModifyModal-{{keyType}}')">
+                            <button class="dp-btn dp-btn--outline me-3" type="button" onClick="closeModal('keysModifyModal-{{jsString keyType}}')">
                                 Cancel
                             </button>
                             <button class="dp-btn dp-btn--primary" id="applicationKeyUpdateButton-{{keyType}}" name="http-values"

@@ -66,7 +66,8 @@ module.exports = [
         },
         rules: {
             ...js.configs.recommended.rules,
-            'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
+            // Top-level functions are called from the templates and from other scripts.
+            'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none', vars: 'local' }],
             'no-empty': ['warn', { allowEmptyCatch: true }],
             // These files are loaded as plain <script> tags and deliberately share
             // one global scope - alert.js defines showAlert(), subscription.js calls it.
