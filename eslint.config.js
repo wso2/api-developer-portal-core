@@ -85,13 +85,4 @@ module.exports = [
             'no-unsafe-optional-chaining': 'warn',
         },
     },
-    {
-        // Two pre-existing genuine ReferenceErrors, quarantined so that no-undef stays
-        // an error everywhere else and any NEW one fails the build:
-        //   dao/sdkJob.js:10        JOB_STATUS is never imported (fires when jobStatus is falsy)
-        //   services/redisService.js:181  `message` is not in scope (fires on the reconnect path)
-        // Both are outside theming scope - fix separately, then delete this block.
-        files: ['src/dao/sdkJob.js', 'src/services/redisService.js'],
-        rules: { 'no-undef': 'warn' },
-    },
 ];

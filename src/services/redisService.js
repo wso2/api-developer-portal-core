@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2025, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2025-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,12 +11,9 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
- *
- * Redis-based progress broadcaster for multi-pod deployments
- * Handles SSE progress events across multiple pod instances
  */
 
 const EventEmitter = require('events');
@@ -153,16 +150,16 @@ class RedisService extends EventEmitter {
             return false;
         }
 
-        try {
-            const message = JSON.stringify({
-                type: 'progress',
-                ...progressData,
-                jobId,
-                timestamp: Date.now(),
-                publishedBy: this.podId,
-                sentLocally: sentLocally
-            });
+        const message = JSON.stringify({
+            type: 'progress',
+            ...progressData,
+            jobId,
+            timestamp: Date.now(),
+            publishedBy: this.podId,
+            sentLocally: sentLocally
+        });
 
+        try {
             await this.publisher.publish(REDIS_CONSTANTS.SDK_PROGRESS_CHANNEL, message);
 
             console.log(`Published progress event for job ${jobId} from [${this.podId}] with progress: ${progressData.progress}% to other available pods`);
@@ -218,7 +215,6 @@ class RedisService extends EventEmitter {
         if (!this.enabled) {
             return false;
         }
-        let lastError = null;
 
         for (let attempt = 1; attempt <= maxRetries; attempt++) {
             try {
@@ -228,7 +224,6 @@ class RedisService extends EventEmitter {
                     return true;
                 }
             } catch (error) {
-                lastError = error;
                 console.error(`Storage attempt ${attempt} failed for ${fileKey}:`, error.message);
                 if (this._shouldReconnectOnError(error)) {
                     console.warn(`Triggering Redis reconnection due to file storage error: ${error.message}`);
@@ -353,7 +348,6 @@ class RedisService extends EventEmitter {
     }
 
     async retrieveFileWithRetry(fileKey, maxRetries = 3, baseDelay = 1000) {
-        let lastError = null;
         if (!this.enabled) {
             return null;
         }
@@ -380,7 +374,6 @@ class RedisService extends EventEmitter {
                 }
 
             } catch (error) {
-                lastError = error;
                 console.error(`Attempt ${attempt} failed:`, error.message);
                 
                 if (this._shouldReconnectOnError(error)) {
