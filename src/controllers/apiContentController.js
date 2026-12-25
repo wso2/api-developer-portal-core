@@ -28,6 +28,7 @@ const constants = require('../utils/constants');
 const adminDao = require('../dao/admin');
 const apiDao = require('../dao/apiMetadata');
 const apiMetadataService = require('../services/apiMetadataService');
+const { filterVisibleAPIs, getAPIAccess } = require('../services/apiVisibilityService');
 const { shouldShowPlatformApiKeysNav } = require('../services/platformApiKeysNavService');
 const { shouldShowMcpSubscriptionsNav } = require('../services/mcpSubscriptionsNavService');
 const adminService = require('../services/adminService');
@@ -73,10 +74,10 @@ const loadAPIs = async (req, res) => {
             const orgID = orgDetails.ORG_ID;
             const searchTerm = req.query.query;
             const tags = req.query.tags;
-            let metaDataList = await loadAPIMetaDataListFromAPI(req, orgID, orgName, searchTerm, tags, viewName);
-            const apiData = await loadAPIMetaDataListFromAPI(req, orgID, orgName, searchTerm, tags, viewName);
+            const metaDataList = await filterVisibleAPIs(req, orgDetails,
+                await loadAPIMetaDataListFromAPI(req, orgID, orgName, searchTerm, tags, viewName));
             let apiTags = [];
-            apiData.forEach(api => {
+            metaDataList.forEach(api => {
                 if (api.apiInfo.tags) {
                     api.apiInfo.tags.forEach(tag => {
                         if (!apiTags.includes(tag)) {
@@ -136,31 +137,6 @@ const loadAPIs = async (req, res) => {
                         error: cpError.message
                     });
                 }
-            }
-
-            //retrieve api list from control plane
-            if (config.controlPlane?.enabled !== false) {
-                let publicMode = false;
-                if (cpOrgID && Array.isArray(req.user?.authorizedOrgs) && !req.user.authorizedOrgs?.includes(cpOrgID)) {
-                    publicMode = true;
-                }
-                try {
-                    const allowedAPIList = await util.invokeApiRequest(req, 'GET', `${controlPlaneUrl}/apis?limit=1000`, {}, {}, publicMode);
-                    if (allowedAPIList) {
-                        //filter apis based on the roles
-                        metaDataList = util.filterAllowedAPIs(metaDataList, allowedAPIList.list);
-                    }
-                } catch (error) {
-                    logger.warn("Cannot retrieve allowed API list from control plane", {
-                        orgName: req.params.orgName,
-                        error: error.message,
-                        stack: error.stack
-                    });
-                }
-            } else {
-                logger.debug("Control plane is disabled, skipping API filtering", {
-                    orgName: req.params.orgName
-                });
             }
 
             let profile = null;
@@ -274,56 +250,22 @@ const loadAPIContent = async (req, res) => {
                 apiID: apiID,
             });
             
-            const gatewayVendor = metaData?.apiInfo?.gatewayVendor ? metaData?.apiInfo?.gatewayVendor: 'wso2';
-            const isFederatedAPI = constants.FEDERATED_GATEWAY_VENDORS.includes(gatewayVendor);
-            
-            let apiDetail = null;
-            //check whether user has access to the API via control plane
-            const isMCPFromRegistry = metaData.apiInfo?.apiType === constants.API_TYPE.MCP && !metaData.apiReferenceID;
-            if (config.controlPlane?.enabled !== false && !isFederatedAPI && !isMCPFromRegistry) {
-                const sendUnauthorized = () => {
-                    if (!(req.user)) {
-                        logger.warn("User is not authorized to access the API or user session expired, hence redirecting to login page", {
-                            orgName: orgName,
-                            apiID: apiID
-                        });
-                        res.redirect(req.originalUrl.split("/api/")[0] + '/login');
-                        return;
-                    }
-                    const templateContent = {
-                        baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
-                        errorMessage: constants.ERROR_MESSAGE.UNAUTHORIZED_API,
-                        devportalMode: devportalMode,
-                        isFederatedAPI,
-                        profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
-                    };
-                    html = renderTemplate('../pages/error-page/page.hbs', "./src/defaultContent/" + 'layout/main.hbs', templateContent, true);
-                    res.send(html);
-                };
-                try {
-                    apiDetail = await util.invokeApiRequest(req, 'GET', controlPlaneUrl + `/apis/${metaData.apiReferenceID}`, null, null);
-                    if (!apiDetail) {
-                        return sendUnauthorized();
-                    }
-                } catch (error) {
-                    // Without an answer from the control plane, only public APIs are shown.
-                    const isPublicAPI = (metaData.apiInfo?.visibility || 'PUBLIC') === 'PUBLIC';
-                    logger.warn("Error checking API authorization from control plane", {
-                        orgName: orgName,
-                        apiID: apiID,
-                        statusCode: error.statusCode,
-                        error: error.message,
-                        showingPublicAPI: isPublicAPI
-                    });
-                    if (!isPublicAPI) {
-                        return sendUnauthorized();
-                    }
+            const isFederatedAPI = constants.FEDERATED_GATEWAY_VENDORS.includes(metaData?.apiInfo?.gatewayVendor);
+
+            const { allowed, detail: apiDetail } = await getAPIAccess(req, orgDetails, metaData);
+            if (!allowed) {
+                if (!req.user) {
+                    return res.redirect(req.originalUrl.split("/api/")[0] + '/login');
                 }
-            } else {
-                logger.debug("Control plane is disabled, skipping API authorization check", {
-                    orgName: orgName,
-                    apiID: apiID
-                });
+                const templateContent = {
+                    baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
+                    errorMessage: constants.ERROR_MESSAGE.UNAUTHORIZED_API,
+                    devportalMode: devportalMode,
+                    isFederatedAPI,
+                    profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
+                };
+                html = renderTemplate('../pages/error-page/page.hbs', "./src/defaultContent/" + 'layout/main.hbs', templateContent, true);
+                return res.send(html);
             }
             let subscriptionPlans = await util.appendSubscriptionPlanDetails(orgID, metaData.subscriptionPolicies);
             let providerUrl;
@@ -724,46 +666,21 @@ const loadDocument = async (req, res) => {
         }
         let apiMetadata = definitionResponse.metaData;
         
-        const gatewayVendor = apiMetadata?.apiInfo?.gatewayVendor || 'wso2';
-        const isFederatedAPI = constants.FEDERATED_GATEWAY_VENDORS.includes(gatewayVendor);
         const isMCPFromRegistry = apiMetadata?.apiInfo?.apiType === constants.API_TYPE.MCP && !apiMetadata?.apiReferenceID;
-        //check whether user has access to the API via control plane
-        if (config.controlPlane?.enabled !== false && !isFederatedAPI && !isMCPFromRegistry) {
-            try {
-                let apiName = "";
-                if (apiMetadata && typeof apiMetadata.apiHandle === "string" && apiMetadata.apiHandle.includes("-v")) {
-                    apiName = apiMetadata.apiHandle.split('-v')[0];
-                } else if (apiMetadata && apiMetadata.apiInfo && apiMetadata.apiInfo.apiName) {
-                    apiName = apiMetadata.apiInfo.apiName;
-                }
-                const version = apiMetadata ? apiMetadata.apiInfo.apiVersion : "";
-                let allowedAPIList = await util.invokeApiRequest(req, 'GET', `${controlPlaneUrl}/apis?query=name:"${apiName}"+version:${version}`, {}, {});
-                if (allowedAPIList.count == 0 && apiMetadata && apiMetadata.apiInfo && apiMetadata.apiInfo.apiName) {
-                    apiName = apiMetadata.apiInfo.apiName;
-                    allowedAPIList = await util.invokeApiRequest(req, 'GET', `${controlPlaneUrl}/apis?query=name:"${apiName}"+version:${version}`, {}, {});
-                }
-                if (allowedAPIList.count === 0) {
-                    templateContent = {
-                        errorMessage: constants.ERROR_MESSAGE.UNAUTHORIZED_API,
-                        baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
-                        baseDocUrl: baseDocUrl,
-                        devportalMode: devportalMode,
-                        profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
-                    }
-                    html = renderTemplate('../pages/error-page/page.hbs', "./src/defaultContent/" + 'layout/main.hbs', templateContent, true);
-                    res.send(html);
-                    return;
-                }
-            } catch (error) {
-                logger.warn("Error checking API authorization from control plane, proceeding without authorization check", {
-                    orgName: orgName,
-                    error: error.message
-                });
+        let apiDetail = null;
+        if (config.mode !== constants.DEV_MODE) {
+            const access = await getAPIAccess(req, orgDetails, apiMetadata);
+            if (!access.allowed) {
+                html = renderTemplate('../pages/error-page/page.hbs', "./src/defaultContent/" + 'layout/main.hbs', {
+                    errorMessage: constants.ERROR_MESSAGE.UNAUTHORIZED_API,
+                    baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
+                    baseDocUrl: baseDocUrl,
+                    devportalMode: devportalMode,
+                    profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
+                }, true);
+                return res.send(html);
             }
-        } else {
-            logger.debug("Control plane is disabled, skipping API authorization check", {
-                orgName: orgName
-            });
+            apiDetail = access.detail;
         }
 
         //load API definition
@@ -795,29 +712,19 @@ const loadDocument = async (req, res) => {
                 }
 
                 if (modifiedSwagger) {
-                    if (config.controlPlane?.enabled !== false) {
-                        try {
-                            const response = await util.invokeApiRequest(req, 'GET', controlPlaneUrl + `/apis/${apiMetadata.apiReferenceID}`, null, null);
-                            if (response.securityScheme.includes("api_key")) {
-                                if (!modifiedSwagger.components) modifiedSwagger.components = {};
-                                if (!modifiedSwagger.components.securitySchemes) modifiedSwagger.components.securitySchemes = {};
-                                modifiedSwagger.components.securitySchemes.ApiKeyAuth = { "type": "apiKey", "name": `${response.apiKeyHeader}`, "in": "header" };
-                                for (let path in modifiedSwagger.paths) {
-                                    for (let method in modifiedSwagger.paths[path]) {
-                                        if (Object.prototype.hasOwnProperty.call(modifiedSwagger.paths[path], method)) {
-                                            const operation = modifiedSwagger.paths[path][method];
-                                            if (!operation.security) operation.security = [{}];
-                                            if (!operation.security[0] || typeof operation.security[0] !== 'object') operation.security[0] = {};
-                                            operation.security[0].ApiKeyAuth = [];
-                                        }
-                                    }
+                    if (apiDetail?.securityScheme?.includes("api_key")) {
+                        if (!modifiedSwagger.components) modifiedSwagger.components = {};
+                        if (!modifiedSwagger.components.securitySchemes) modifiedSwagger.components.securitySchemes = {};
+                        modifiedSwagger.components.securitySchemes.ApiKeyAuth = { "type": "apiKey", "name": `${apiDetail.apiKeyHeader}`, "in": "header" };
+                        for (let path in modifiedSwagger.paths) {
+                            for (let method in modifiedSwagger.paths[path]) {
+                                if (Object.prototype.hasOwnProperty.call(modifiedSwagger.paths[path], method)) {
+                                    const operation = modifiedSwagger.paths[path][method];
+                                    if (!operation.security) operation.security = [{}];
+                                    if (!operation.security[0] || typeof operation.security[0] !== 'object') operation.security[0] = {};
+                                    operation.security[0].ApiKeyAuth = [];
                                 }
                             }
-                        } catch (error) {
-                            logger.warn("Error fetching API security details from control plane", {
-                                orgName: orgName,
-                                error: error.message
-                            });
                         }
                     }
 
@@ -857,23 +764,10 @@ const loadDocument = async (req, res) => {
                 if (templateContent.isGraphQLTryout && definitionResponse.graphql) {
                     const schemaAsIntrospectionJSON = await convertSDLToIntrospection(definitionResponse.graphql);
                     templateContent.graphqlSchemaAsIntrospectionJSON = schemaAsIntrospectionJSON ? JSON.stringify(schemaAsIntrospectionJSON) : null;
-                    if (config.controlPlane?.enabled !== false && apiMetadata?.apiReferenceID) {
-                        try {
-                            const cpApiDetail = await util.invokeApiRequest(req, 'GET', controlPlaneUrl + `/apis/${apiMetadata.apiReferenceID}`, null, null);
-                            templateContent.graphqlSecurityScheme = JSON.stringify(cpApiDetail.securityScheme || []);
-                            templateContent.graphqlApiKeyHeader = cpApiDetail.apiKeyHeader || 'apikey';
-                        } catch (error) {
-                            logger.warn("Error fetching GraphQL API security details from control plane", {
-                                orgName: orgName,
-                                error: error.message
-                            });
-                            templateContent.graphqlSecurityScheme = '[]';
-                            templateContent.graphqlApiKeyHeader = 'apikey';
-                        }
-                    } else {
-                        templateContent.graphqlSecurityScheme = '[]';
-                        templateContent.graphqlApiKeyHeader = config.advanced?.apiKey?.keyType || 'apikey';
-                    }
+                    templateContent.graphqlSecurityScheme = JSON.stringify(apiDetail?.securityScheme || []);
+                    templateContent.graphqlApiKeyHeader = apiDetail?.apiKeyHeader
+                        || (config.controlPlane?.enabled === false && config.advanced?.apiKey?.keyType)
+                        || 'apikey';
                 } else {
                     templateContent.graphql = definitionResponse.graphql ? JSON.stringify(definitionResponse.graphql) : '""';
                     templateContent.apiMetadataJSON = JSON.stringify(apiMetadata || {});
@@ -1410,36 +1304,19 @@ const loadAPIContentMd = async (req, res) => {
         const apiID = await apiDao.getAPIId(orgID, apiHandle);
         const metaData = await loadAPIMetaData(req, orgID, apiID);
 
-        if (metaData.apiInfo?.agentVisibility === 'HIDDEN') {
+        const { allowed, detail: cpApiDetail } = await getAPIAccess(req, orgDetails, metaData);
+        if (!allowed || metaData.apiInfo?.agentVisibility === 'HIDDEN') {
             return res.status(404).send('# Not Found\n\nThis API is not available for agents.');
         }
 
         const subscriptionPlans = await util.appendSubscriptionPlanDetails(orgID, metaData.subscriptionPolicies);
 
-        // Determine auth type from control plane (unauthenticated call)
-        req.cpOrgID = orgDetails.ORGANIZATION_IDENTIFIER;
+        // Without an answer from the control plane, OAuth2 is assumed.
         const isMCPFromRegistry = metaData.apiInfo?.apiType === constants.API_TYPE.MCP && !metaData.apiReferenceID;
-        let showOAuth2 = true;
-        let showApiKey = false;
-        let noAuth = false;
-        let cpApiDetail = null;
-        if (config.controlPlane?.enabled !== false && metaData.apiReferenceID) {
-            try {
-                cpApiDetail = await util.invokeApiRequest(req, 'GET', `${controlPlaneUrl}/apis/${metaData.apiReferenceID}`, {}, null, true);
-                const securityScheme = cpApiDetail?.securityScheme || [];
-                if (securityScheme.length === 0) {
-                    showOAuth2 = false;
-                    showApiKey = false;
-                    noAuth = true;
-                } else {
-                    showOAuth2 = securityScheme.includes('oauth2');
-                    showApiKey = securityScheme.includes('api_key');
-                    noAuth = false;
-                }
-            } catch (authErr) {
-                logger.warn('Could not fetch security scheme from control plane, defaulting to OAuth2', { orgID, apiID, error: authErr.message });
-            }
-        }
+        const securityScheme = cpApiDetail ? cpApiDetail.securityScheme || [] : ['oauth2'];
+        const showOAuth2 = securityScheme.includes('oauth2');
+        const showApiKey = securityScheme.includes('api_key');
+        const noAuth = securityScheme.length === 0;
 
         // Load API definition
         let apiDefinition = null;
@@ -1572,8 +1449,10 @@ const loadAPIContentMd = async (req, res) => {
     }
 };
 
-async function buildLlmsTxtTemplateContent(req, orgID, orgName, viewName, configOverrides = {}) {
-    const metaDataList = await loadAPIMetaDataListFromAPI(req, orgID, orgName, null, null, viewName);
+async function buildLlmsTxtTemplateContent(req, orgDetails, orgName, viewName, configOverrides = {}) {
+    const orgID = orgDetails.ORG_ID;
+    const metaDataList = await filterVisibleAPIs(req, orgDetails,
+        await loadAPIMetaDataListFromAPI(req, orgID, orgName, null, null, viewName));
     const agentVisibleAPIs = metaDataList.filter(api => api.apiInfo.agentVisibility !== 'HIDDEN');
     const hiddenAPICount = metaDataList.length - agentVisibleAPIs.length;
 
@@ -1626,7 +1505,7 @@ const loadLlmsTxt = async (req, res) => {
             return res.status(404).send('Not Found');
         }
 
-        const templateContent = await buildLlmsTxtTemplateContent(req, orgID, orgName, viewName, {
+        const templateContent = await buildLlmsTxtTemplateContent(req, orgDetails, orgName, viewName, {
             orgName: orgDetails.ORG_NAME,
             portalName: llmsConfig.portalName || null,
             portalDescription: llmsConfig.portalDescription || null,
@@ -1651,7 +1530,9 @@ const previewLlmsTxt = async (req, res) => {
         const orgID = orgDetails.ORG_ID;
         const { portalName, portalDescription } = req.body;
 
-        const templateContent = await buildLlmsTxtTemplateContent(req, orgID, orgName, viewName, {
+        // Agents read llms.txt without signing in, so the preview lists what they get.
+        const agentRequest = { headers: {}, originalUrl: req.originalUrl };
+        const templateContent = await buildLlmsTxtTemplateContent(agentRequest, orgDetails, orgName, viewName, {
             orgName: orgDetails.ORG_NAME,
             portalName: portalName || null,
             portalDescription: portalDescription || null,
@@ -1680,7 +1561,8 @@ const loadAPIsMd = async (req, res) => {
             return res.status(404).send('# Not Found\n\nThis resource is not available for agents.');
         }
 
-        const metaDataList = await loadAPIMetaDataListFromAPI(req, orgID, orgName, null, null, viewName);
+        const metaDataList = await filterVisibleAPIs(req, orgDetails,
+            await loadAPIMetaDataListFromAPI(req, orgID, orgName, null, null, viewName));
         const agentVisibleAPIs = metaDataList.filter(api => api.apiInfo.agentVisibility !== 'HIDDEN');
         const hiddenAPICount = metaDataList.length - agentVisibleAPIs.length;
 
@@ -1729,7 +1611,8 @@ const loadMCPsMd = async (req, res) => {
             return res.status(404).send('# Not Found\n\nThis resource is not available for agents.');
         }
 
-        const metaDataList = await loadAPIMetaDataListFromAPI(req, orgID, orgName, null, null, viewName);
+        const metaDataList = await filterVisibleAPIs(req, orgDetails,
+            await loadAPIMetaDataListFromAPI(req, orgID, orgName, null, null, viewName));
         const agentVisibleAPIs = metaDataList.filter(api => api.apiInfo.agentVisibility !== 'HIDDEN');
         const mcpAPIs = agentVisibleAPIs.filter(api => api.apiInfo.apiType === constants.API_TYPE.MCP);
         const hiddenAPICount = metaDataList.filter(api => api.apiInfo.apiType === constants.API_TYPE.MCP).length - mcpAPIs.length;
@@ -1781,7 +1664,8 @@ const loadAPIDefinitionRaw = async (req, res) => {
 
         const definitionResponse = await getAPIDefinition(orgName, viewName, apiHandle);
 
-        if (definitionResponse.metaData?.apiInfo?.agentVisibility === 'HIDDEN') {
+        const { allowed, detail: cpApiDetail } = await getAPIAccess(req, orgDetails, definitionResponse.metaData);
+        if (!allowed || definitionResponse.metaData?.apiInfo?.agentVisibility === 'HIDDEN') {
             return res.status(404).json({ message: 'API specification not found' });
         }
 
@@ -1823,7 +1707,6 @@ const loadAPIDefinitionRaw = async (req, res) => {
 
         if (config.controlPlane?.enabled !== false && (isRestAPI || isAsyncAPI)) {
             let tokenEndpoint = null;
-            let cpApiDetail = null;
 
             if (config.controlPlane?.enabled !== false) {
                 try {
@@ -1849,15 +1732,6 @@ const loadAPIDefinitionRaw = async (req, res) => {
                     }
                 } catch (kmErr) {
                     logger.warn('Failed to fetch key managers for raw spec', { orgName, apiHandle, error: kmErr.message });
-                }
-
-                const referenceId = definitionResponse.metaData?.apiReferenceID;
-                if (referenceId) {
-                    try {
-                        cpApiDetail = await util.invokeApiRequest(req, 'GET', controlPlaneUrl + `/apis/${referenceId}`, null, null);
-                    } catch (cpErr) {
-                        logger.warn('Failed to fetch API security from control plane for raw spec', { orgName, apiHandle, error: cpErr.message });
-                    }
                 }
             }
 
@@ -1892,7 +1766,8 @@ const loadDocumentMd = async (req, res) => {
 
         const apiID = await apiDao.getAPIId(orgID, apiHandle);
         const docMetaData = await loadAPIMetaData(req, orgID, apiID);
-        if (docMetaData.apiInfo?.agentVisibility === 'HIDDEN') {
+        const { allowed } = await getAPIAccess(req, orgDetails, docMetaData);
+        if (!allowed || docMetaData.apiInfo?.agentVisibility === 'HIDDEN') {
             return res.status(404).send('# Not Found\n\nThis API is not available for agents.');
         }
         // docName here is without the .md suffix (stripped by the route param)
