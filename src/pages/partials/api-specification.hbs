@@ -67,19 +67,19 @@
 </head>
 <main>
   <div id="root" style="height: 100vh;"></div>
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://unpkg.com/@asyncapi/react-component@latest/browser/standalone/index.js"></script>
-  <script src="https://cdn.jsdelivr.net/gh/wso2/api-developer-portal-core@refs/heads/main/libs/async-api-viewer/dist/websocket-viewer.umd.js"></script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@asyncapi/react-component@3.3.5/browser/standalone/index.js" integrity="sha384-K5HaHG+N35uzmGsf+lqh+9kh1dqFTw1lYDML8gg2Nht66OLNFNWrWNH6SNAjCVCo" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/gh/wso2/api-developer-portal-core@8721e1d48004eb5d330134c7bc7052e1cbc7581b/libs/async-api-viewer/dist/websocket-viewer.umd.js" integrity="sha384-5DPEogtJPrlNQqXkjY8ezxaVn3jJNeUSb5DpOCyrbDf0hE//eYWNtEfT8RU/8W84" crossorigin="anonymous"></script>
   <link
     rel="stylesheet"
-    href="https://cdn.jsdelivr.net/gh/wso2/api-developer-portal-core@refs/heads/main/libs/async-api-viewer/dist/async-api-viewer.css"
+    href="https://cdn.jsdelivr.net/gh/wso2/api-developer-portal-core@8721e1d48004eb5d330134c7bc7052e1cbc7581b/libs/async-api-viewer/dist/async-api-viewer.css" integrity="sha384-rjZJAG1ow3//7lNherGEi2xp8woi0XGan9sr2XPhYqeteMTfroYvQPMLJSUC5mFc" crossorigin="anonymous"
   />
   <script>
     const isWebSocketTryout = {{#if isWebSocketTryout}}{{isWebSocketTryout}}{{else}}false{{/if}};
     if (isWebSocketTryout) {
       document.addEventListener('DOMContentLoaded', function () {
-        const swaggerData = {{{ asyncapi }}};
+        const swaggerData = {{{jsonText asyncapi}}};
         let serverUrl = swaggerData.servers && swaggerData.servers.production ? swaggerData.servers.production.url : '';
         let sandboxURL = swaggerData.servers && swaggerData.servers.sandbox ? swaggerData.servers.sandbox.url : '';
         const rootElement = document.getElementById('root');
@@ -96,7 +96,7 @@
     } else {
       const config = { "show": { "sidebar": false }, "sidebar": { "showOperations": "byDefault" } };
       AsyncApiStandalone.hydrate({
-        schema: {{{ asyncapi }}},
+        schema: {{{jsonText asyncapi}}},
         config
       }, document.getElementById('root'));
     }
@@ -110,19 +110,19 @@
 </head>
 <main>
   <div id="root" style="height: 100vh;"></div>
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://unpkg.com/@asyncapi/react-component@latest/browser/standalone/index.js"></script>
-  <script src="https://cdn.jsdelivr.net/gh/wso2/api-developer-portal-core@refs/heads/main/libs/async-api-viewer/dist/websocket-viewer.umd.js"></script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@asyncapi/react-component@3.3.5/browser/standalone/index.js" integrity="sha384-K5HaHG+N35uzmGsf+lqh+9kh1dqFTw1lYDML8gg2Nht66OLNFNWrWNH6SNAjCVCo" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/gh/wso2/api-developer-portal-core@8721e1d48004eb5d330134c7bc7052e1cbc7581b/libs/async-api-viewer/dist/websocket-viewer.umd.js" integrity="sha384-5DPEogtJPrlNQqXkjY8ezxaVn3jJNeUSb5DpOCyrbDf0hE//eYWNtEfT8RU/8W84" crossorigin="anonymous"></script>
   <link
     rel="stylesheet"
-    href="https://cdn.jsdelivr.net/gh/wso2/api-developer-portal-core@refs/heads/main/libs/async-api-viewer/dist/async-api-viewer.css"
+    href="https://cdn.jsdelivr.net/gh/wso2/api-developer-portal-core@8721e1d48004eb5d330134c7bc7052e1cbc7581b/libs/async-api-viewer/dist/async-api-viewer.css" integrity="sha384-rjZJAG1ow3//7lNherGEi2xp8woi0XGan9sr2XPhYqeteMTfroYvQPMLJSUC5mFc" crossorigin="anonymous"
   />
   <script>
     const isWebSocketTryout = {{#if isWebSocketTryout}}{{isWebSocketTryout}}{{else}}false{{/if}};
     if (isWebSocketTryout) {
       document.addEventListener('DOMContentLoaded', function () {
-        const swaggerData = {{{ asyncapi }}};
+        const swaggerData = {{{jsonText asyncapi}}};
         let serverUrl = swaggerData.servers && swaggerData.servers.production ? swaggerData.servers.production.url : '';
         const rootElement = document.getElementById('root');
         rootElement.innerHTML = '<div style="display: flex; justify-content: center; align-items: center; height: 100vh; font-family: montserrat;">Loading AsyncAPI Viewer...</div>';
@@ -137,7 +137,7 @@
     } else {
       const config = { "show": { "sidebar": false }, "sidebar": { "showOperations": "byDefault" } };
       AsyncApiStandalone.hydrate({
-        schema: {{{ asyncapi }}},
+        schema: {{{jsonText asyncapi}}},
         config
       }, document.getElementById('root'));
     }
@@ -148,8 +148,8 @@
 
 {{#if isGraphQLTryout}}
 <head>
-  <link rel="stylesheet" href="https://unpkg.com/graphiql@3/graphiql.min.css">
-  <link rel="stylesheet" href="https://unpkg.com/@graphiql/plugin-explorer@3/dist/style.css">
+  <link rel="stylesheet" href="https://unpkg.com/graphiql@3.9.0/graphiql.min.css" integrity="sha384-QMux00XgRtwRLSYIY3kw2rj1ovk5AuuliAchk+HSQbqdbGFnz9GYuqIlOqxhwCE2" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://unpkg.com/@graphiql/plugin-explorer@3.2.6/dist/style.css" integrity="sha384-YN9MumWidbWKuNj8VfH5ggrFvm9YqAoIOMnKYpeGL3dr7Eg1qnQ+SAqSthdNZCjz" crossorigin="anonymous">
   <link rel="stylesheet" href="/technical-styles/graphql-tryout.css">
 </head>
 <main>
@@ -196,17 +196,17 @@
     </div>
     <div id="root" style="flex: 1; min-height: 0;"></div>
   </div>
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://unpkg.com/graphiql@3/graphiql.min.js"></script>
-  <script src="https://unpkg.com/@graphiql/plugin-explorer@3/dist/index.umd.js"></script>
-  <script id="graphql-schema-introspection-json" type="application/json">{{{graphqlSchemaAsIntrospectionJSON}}}</script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/graphiql@3.9.0/graphiql.min.js" integrity="sha384-8NGfVj4CVlqHajlZj+bPJT4thxPMHMJYn7DWK2CvtopLd02E7qsPHazniBYvVjOO" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@graphiql/plugin-explorer@3.2.6/dist/index.umd.js" integrity="sha384-5p6hGdlOTvUy6Wf0GauxCz+xM9YB/YYvcGG+bf9msr2eyd+KVIxgRkepHgUijedJ" crossorigin="anonymous"></script>
+  <script id="graphql-schema-introspection-json" type="application/json">{{{jsonText graphqlSchemaAsIntrospectionJSON}}}</script>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
-      const apiEndpoint = '{{ apiMetadata.endPoints.productionURL }}';
-      const sandboxEndpoint = '{{ apiMetadata.endPoints.sandboxURL }}';
-      const securityScheme = {{{graphqlSecurityScheme}}};
-      const apiKeyHeader = '{{ graphqlApiKeyHeader }}';
+      const apiEndpoint = {{{json (or apiMetadata.endPoints.productionURL "")}}};
+      const sandboxEndpoint = {{{json (or apiMetadata.endPoints.sandboxURL "")}}};
+      const securityScheme = {{{jsonText graphqlSecurityScheme}}};
+      const apiKeyHeader = {{{json (or graphqlApiKeyHeader "apikey")}}};
       const rootElement = document.getElementById('root');
       rootElement.innerHTML = '<div style="display: flex; justify-content: center; align-items: center; height: 100vh; font-family: montserrat;">Loading GraphiQL...</div>';
 
@@ -438,11 +438,11 @@
 </head>
 <main>
   <div id="root" style="height: 100vh;"></div>
-  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/gh/wso2/api-developer-portal-core@refs/heads/main/libs/graphql-schema-viewer/dist/graphql-schema-viewer.umd.js"></script>
-  <script id="graphql-schema-data" type="application/json">{{{graphql}}}</script>
-  <script id="graphql-api-metadata" type="application/json">{{{apiMetadataJSON}}}</script>
+  <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" integrity="sha384-DGyLxAyjq0f9SPpVevD6IgztCFlnMF6oW/XQGmfe+IsZ8TqEiDrcHkMLKI6fiB/Z" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" integrity="sha384-gTGxhz21lVGYNMcdJOyq01Edg0jhn/c22nsx0kyqP0TxaV5WVdsSH1fSDUf5YJj1" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/gh/wso2/api-developer-portal-core@8721e1d48004eb5d330134c7bc7052e1cbc7581b/libs/graphql-schema-viewer/dist/graphql-schema-viewer.umd.js" integrity="sha384-eM9nmwc64fua0TRxr9O0tkVlX9lcUcpOytAS7KyCbZIUDdu7+5B2Py+zrZBN1mAf" crossorigin="anonymous"></script>
+  <script id="graphql-schema-data" type="application/json">{{{jsonText graphql}}}</script>
+  <script id="graphql-api-metadata" type="application/json">{{{jsonText apiMetadataJSON}}}</script>
   <script>
       document.addEventListener('DOMContentLoaded', function () {
         let schemaData = '';
@@ -486,9 +486,9 @@
     <script>
         window.process = {env: {NODE_ENV: 'production'}};
     </script>
-    <script src="https://unpkg.com/react@17.0.2/umd/react.development.js"></script>
-    <script src="https://unpkg.com/react-dom@17.0.2/umd/react-dom.development.js"></script>
-    <script src="https://cdn.jsdelivr.net/gh/thisaltennakoon/mcp-inspector@main11/dist/mcp-inspector.umd.js"></script>
+    <script src="https://unpkg.com/react@17.0.2/umd/react.development.js" integrity="sha384-xQwCoNcK/7P3Lpv50IZSEbJdpqbToWEODAUyI/RECaRXmOE2apWt7htari8kvKa/" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/react-dom@17.0.2/umd/react-dom.development.js" integrity="sha384-E9IgxDsnjKgh0777N3lXen7NwXeTsOpLLJhI01SW7idG046SRqJpsW2rJwsOYk0L" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/gh/thisaltennakoon/mcp-inspector@61933a1f80659d7e52f4d30326bc2a79492a0298/dist/mcp-inspector.umd.js" integrity="sha384-tkSdfSY6wMZKDOGrFyqVcRlliF5wXPjJ0Y5Lel5vH/Nc7/4XaAtK+WbD0IyHxUUs" crossorigin="anonymous"></script>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
 </head>
 <main>
@@ -502,7 +502,7 @@
         // Wait for the DOM to be ready
         document.addEventListener('DOMContentLoaded', function () {
             // Extract URL from swagger JSON
-            const swaggerData = {{{swagger}}};
+            const swaggerData = {{{jsonText swagger}}};
             let serverUrl = swaggerData.servers && swaggerData.servers.length > 0 ? swaggerData.servers[0].url : '';
 
             if (serverUrl) {

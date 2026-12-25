@@ -18,6 +18,16 @@
 
 const constants = require("./constants");
 
+// Written as \uXXXX, which JSON and JavaScript both read back, so that names and
+// descriptions with quotes or angle brackets arrive in page scripts exactly as defined.
+const PAGE_CHARACTERS = /[<>&'\u2028\u2029]/g;
+const QUOTED_CHARACTERS = /[^\w .,:/@-]/g;
+
+const unicodeEscape = (character) => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0');
+
+/** JSON text that can be written into a script block or an attribute as it is. */
+const toPageJson = (json) => json.replace(PAGE_CHARACTERS, unicodeEscape);
+
 /**
  * Registers every Handlebars helper the developer portal templates rely on.
  *
@@ -57,12 +67,21 @@ Handlebars.registerHelper('filter', function (array, property, value, include) {
 });
 
 Handlebars.registerHelper('json', function (context) {
+    const json = context === null ? undefined : JSON.stringify(context);
+    return json === undefined ? undefined : toPageJson(json);
+});
 
-    if (context) {
-        return JSON.stringify(context);
-    } else {
-        return JSON.stringify();
+// For values that are already JSON text, such as a serialized API definition.
+Handlebars.registerHelper('jsonText', function (text) {
+    if (text === null || text === undefined || text === '') {
+        return 'null';
     }
+    return toPageJson(typeof text === 'string' ? text : JSON.stringify(text));
+});
+
+// For a value inside a quoted string of an inline handler: onclick="open('{{jsString name}}')"
+Handlebars.registerHelper('jsString', function (value) {
+    return value === null || value === undefined ? '' : String(value).replace(QUOTED_CHARACTERS, unicodeEscape);
 });
 
 Handlebars.registerHelper('jsonBeautify', function (context) {
@@ -89,7 +108,7 @@ Handlebars.registerHelper('jsonSafePlatformSubscriptions', function (context) {
                 maskedToken: s.subscriptionToken ? ('****' + String(s.subscriptionToken).slice(-4)) : '****'
             };
         });
-        return JSON.stringify(safe);
+        return toPageJson(JSON.stringify(safe));
     } catch (e) {
         return JSON.stringify([]);
     }
