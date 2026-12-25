@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2026, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,7 +11,7 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
@@ -106,7 +106,7 @@ Handlebars.registerHelper("every", function (array, key, options) {
 });
 
 Handlebars.registerHelper("firstTwoLetters", function (text) {
-    return text ? text.substring(0, 2).toUpperCase() : "";
+    return typeof text === 'string' ? text.substring(0, 2).toUpperCase() : "";
 });
 
 Handlebars.registerHelper('getSubIDs', function (subAPIs) {
@@ -206,7 +206,7 @@ Handlebars.registerHelper('conditionalIf', function (condition, value1, value2) 
 });
 
 Handlebars.registerHelper('contains', function (array, value) {
-    return array && array.includes(value);
+    return (Array.isArray(array) || typeof array === 'string') && array.includes(value);
 });
 
 /* REQUEST_COUNT is a free-text column and three different spellings mean "no limit":
@@ -251,7 +251,10 @@ Handlebars.registerHelper('or', function (...args) {
 });
 
 Handlebars.registerHelper('getValue', function (obj, key) {
-    return obj[key];
+    if (obj === null || obj === undefined || !Object.prototype.hasOwnProperty.call(obj, key)) {
+        return undefined;
+    }
+    return typeof obj[key] === 'function' ? undefined : obj[key];
 });
 
 Handlebars.registerHelper('lowercase', function (str) {
@@ -264,7 +267,7 @@ Handlebars.registerHelper('isMiddle', function (index, length) {
 });
 
 Handlebars.registerHelper('startsWith', function (str, includeStr, options) {
-    if (str && str.startsWith(includeStr)) {
+    if (typeof str === 'string' && str.startsWith(includeStr)) {
         return options.fn(this);
     } else {
         return options.inverse(this);
@@ -298,7 +301,7 @@ Handlebars.registerHelper('formatTierRange', function (startUnit, endUnit) {
 });
 
 Handlebars.registerHelper('maskToken', function (token) {
-    if (!token || token.length <= 4) return '****';
+    if (typeof token !== 'string' || token.length <= 4) return '****';
     return '****' + token.slice(-4);
 });
 
