@@ -1,8 +1,7 @@
-
 /*
- * Copyright (c) 2025, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2025-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -12,11 +11,10 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
-/* eslint-disable no-undef */
 
 const EventEmitter = require('events');
 const SdkJob = require('../dao/sdkJob');
@@ -33,11 +31,17 @@ const aiSDKServiceEndpoints = config.aiSDKService?.endpoints || {
 };
 const { trackSDKGenerationStart, trackSDKGenerationEnd } = require('../utils/telemetry');
 const archiver = require('archiver');
-const { exec } = require('child_process');
+const { execFile } = require('child_process');
 const { promisify } = require('util');
-const execAsync = promisify(exec);
+const execFileAsync = promisify(execFile);
 const secret = require(process.cwd() + '/secret.json');
 const redisService = require('./redisService');
+
+const { assertSelfContained, EXTERNAL_REFERENCE_MESSAGE } = require('../utils/apiDefinitionRefs');
+const { getAPIAccess } = require('./apiVisibilityService');
+const { isOrgMember } = require('../middlewares/orgAccess');
+const apiMetadataService = require('./apiMetadataService');
+
 class SDKJobService extends EventEmitter {
     constructor() {
         super();
@@ -90,7 +94,7 @@ class SDKJobService extends EventEmitter {
     }
 
     async runJob(jobId, jobPayload) {
-        let mergedSpec, apiSpecs, apiHandles, sdkResult, finalZipPath, baseSdkName, redisKey;
+        let mergedSpec, apiSpecs, apiHandles, sdkResult, finalZipPath, redisKey;
 
         jobPayload = { ...jobPayload, jobId };
 
@@ -122,7 +126,6 @@ class SDKJobService extends EventEmitter {
                 task: async (reportProgress) => {
                     const result = await this.performAppCodeGenerationTask(jobPayload, sdkResult, mergedSpec, reportProgress);
                     finalZipPath = result.finalZipPath;
-                    baseSdkName = result.baseSdkName;
                 }
             }
         ];
@@ -158,7 +161,7 @@ class SDKJobService extends EventEmitter {
                 await this.checkJobCancellation(jobId);
             }
             
-            const { selectedAPIs, sdkConfiguration, orgName, applicationId } = jobPayload;
+            const { selectedAPIs, sdkConfiguration } = jobPayload;
             
             const resultData = {
                 selectedAPIs: selectedAPIs,
@@ -198,6 +201,8 @@ class SDKJobService extends EventEmitter {
             }
             reportProgress(80); // 80% of 30% = 24% overall
 
+            apiSpecs.forEach((spec) => assertSelfContained(JSON.parse(spec.apiSpec)));
+
             const apiHandles = await this.getApiHandlers(orgId, selectedAPIs);
             
             let mergedSpec;
@@ -216,7 +221,9 @@ class SDKJobService extends EventEmitter {
             console.error('Error during merging step:', error);
             let userMessage = 'Failed to merge API specifications';
             
-            if (error.message.includes('No API specifications found')) {
+            if (error.message === EXTERNAL_REFERENCE_MESSAGE) {
+                userMessage = error.message;
+            } else if (error.message.includes('No API specifications found')) {
                 userMessage = 'No API specifications were found for the selected APIs. Please check your API selection.';
             } else if (error.message.includes('fetch failed')) {
                 userMessage = 'Unable to connect to the AI service for merging specifications. Please try again later.';
@@ -230,7 +237,7 @@ class SDKJobService extends EventEmitter {
 
     async performSdkGenerationTask(jobPayload, mergedSpec, reportProgress) {
         try {            
-            const { sdkConfiguration, orgName, applicationId, jobId } = jobPayload;
+            const { sdkConfiguration, jobId } = jobPayload;
             
             reportProgress(50); // 50% of 20% = 10% overall (40% total)
             const sdkResult = await this.generateSDKWithOpenAPIGenerator(
@@ -474,13 +481,6 @@ class SDKJobService extends EventEmitter {
 
     async emitProgress(jobId, progressData) {
         try {
-            const progressPayload = {
-                jobId,
-                ...progressData
-            };
-
-            const { currentStep, progress } = progressData;
-
             const published = await redisService.publishProgress(jobId, progressData);
 
             if (!published) {
@@ -720,6 +720,8 @@ class SDKJobService extends EventEmitter {
             await fs.promises.mkdir(specDir, { recursive: true });
             await fs.promises.mkdir(outputDir, { recursive: true });
             
+            assertSelfContained(mergedSpec);
+
             // Write merged spec to file
             await fs.promises.writeFile(specFilePath, JSON.stringify(mergedSpec, null, 2));
             
@@ -733,8 +735,7 @@ class SDKJobService extends EventEmitter {
             const generator = generatorMap[language] || 'javascript';
             
             // Build openapi-generator command
-            const command = [
-                'npx',
+            const generatorArgs = [
                 '@openapitools/openapi-generator-cli@2.21.3',
                 'generate',
                 '-i', specFilePath,
@@ -743,10 +744,10 @@ class SDKJobService extends EventEmitter {
                 '--package-name', sdkName,
                 '--additional-properties',
                 `packageName=${sdkName},projectName=${sdkName},packageVersion=1.0.0`
-            ].join(' ');
+            ];
             
             // Execute openapi-generator
-            const { stdout, stderr } = await execAsync(command, { 
+            await execFileAsync('npx', generatorArgs, {
                 cwd: specDir,
                 timeout: 120000
             });
@@ -1064,7 +1065,6 @@ class SDKJobService extends EventEmitter {
                 if (await fs.promises.access(fullPath).then(() => true).catch(() => false)) {
                     // Check if this directory contains the expected subdirectories
                     const hasApiDir = await fs.promises.access(path.join(fullPath, 'api')).then(() => true).catch(() => false);
-                    const hasAuthDir = await fs.promises.access(path.join(fullPath, 'auth')).then(() => true).catch(() => false);
                     const hasModelDir = await fs.promises.access(path.join(fullPath, 'model')).then(() => true).catch(() => false);
                     
                     if (hasApiDir && hasModelDir) {
@@ -1360,6 +1360,26 @@ class SDKJobService extends EventEmitter {
         });
     }
 
+    /**
+     * A signed-in user generates SDKs for their own application, from APIs they can see.
+     */
+    async canGenerateFor(req, orgDetails, applicationId, apiIds) {
+        if (!isOrgMember(req.user, orgDetails)) {
+            return false;
+        }
+        const userId = req[constants.USER_ID] || req.user[constants.USER_ID];
+        if (!(await adminDao.getApplication(orgDetails.ORG_ID, applicationId, userId))) {
+            return false;
+        }
+        for (const apiId of apiIds) {
+            const api = await apiMetadataService.getMetadataFromDB(orgDetails.ORG_ID, apiId);
+            if (!api || !(await getAPIAccess(req, orgDetails, api)).allowed) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     // ***** Route Handler Methods *****
 
     /**
@@ -1370,6 +1390,13 @@ class SDKJobService extends EventEmitter {
         try {
             const { selectedAPIs, sdkConfiguration, orgName } = req.body;
             const { applicationId } = req.params;
+
+            if (config.features?.sdkGeneration?.enabled !== true) {
+                return res.status(404).json({
+                    success: false,
+                    message: 'SDK generation is not available'
+                });
+            }
 
             trackSDKGenerationStart({
                 orgName: orgName,
@@ -1385,7 +1412,7 @@ class SDKJobService extends EventEmitter {
                 });
             }
 
-            if (!selectedAPIs || selectedAPIs.length < 1) {
+            if (!Array.isArray(selectedAPIs) || selectedAPIs.length < 1) {
                 return res.status(400).json({
                     success: false,
                     message: 'At least 1 API must be selected for SDK generation'
@@ -1407,9 +1434,15 @@ class SDKJobService extends EventEmitter {
                 });
             }
 
-            // Convert orgName to orgId
-            const orgId = await this.orgIDValue(orgName);
-            
+            const orgDetails = await adminDao.getOrganization(orgName);
+            const orgId = orgDetails.ORG_ID;
+            if (req.user && !(await this.canGenerateFor(req, orgDetails, applicationId, selectedAPIs))) {
+                return res.status(403).json({
+                    success: false,
+                    message: constants.ERROR_MESSAGE.FORBIDDEN
+                });
+            }
+
             // Create job for tracking progress
             const jobPayload = {
                 selectedAPIs,
