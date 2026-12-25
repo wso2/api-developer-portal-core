@@ -15,15 +15,14 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-/* eslint-disable no-undef */
 const { renderTemplate, renderTemplateFromAPI, loadMarkdown, isAiDisabledForPortal, toTemplateProfile } = require('../utils/util');
 const config = require(process.cwd() + '/config.json');
 const logger = require('../config/logger');
 const { logUserAction } = require('../middlewares/auditLogger');
 const fs = require('fs');
 const path = require('path');
-const exphbs = require('express-handlebars');
 const util = require('../utils/util');
+const { renderPortalTemplate } = require('../utils/templateEngine');
 const constants = require('../utils/constants');
 const adminDao = require('../dao/admin');
 const apiDao = require('../dao/apiMetadata');
@@ -218,15 +217,16 @@ const loadAPIs = async (req, res) => {
 const loadAPIContent = async (req, res) => {
 
     let html;
-    const hbs = exphbs.create({});
     let { orgName, apiHandle, viewName } = req.params;
 
     if (config.mode === constants.DEV_MODE) {
         const metaData = loadAPIMetaDataFromFile(apiHandle);
         const filePath = path.join(process.cwd(), filePrefix + '../mock', apiHandle + "/" + constants.FILE_NAME.API_HBS_CONTENT_FILE_NAME);
 
+        const partials = {};
         if (fs.existsSync(filePath)) {
-            hbs.handlebars.registerPartial('api-content', fs.readFileSync(filePath, constants.CHARSET_UTF8));
+            const landingContent = fs.readFileSync(filePath, constants.CHARSET_UTF8);
+            partials[constants.FILE_NAME.API_CONTENT_PARTIAL_NAME] = (context) => renderPortalTemplate(landingContent, context);
         }
         let subscriptionPlans = [];
         metaData.subscriptionPolicies.forEach(policy => {
@@ -254,7 +254,7 @@ const loadAPIContent = async (req, res) => {
             showPlatformApiKeysNav: await shouldShowPlatformApiKeysNav(req, metaData, null),
             showMcpSubscriptionsNav: shouldShowMcpSubscriptionsNav(metaData),
         }
-        html = renderTemplate(filePrefix + 'pages/api-landing/page.hbs', filePrefix + 'layout/main.hbs', templateContent, false);
+        html = renderTemplate(filePrefix + 'pages/api-landing/page.hbs', filePrefix + 'layout/main.hbs', templateContent, false, partials);
         res.send(html);
     } else {
         const orgDetails = await adminDao.getOrganization(orgName);
@@ -494,7 +494,7 @@ const loadAPIContent = async (req, res) => {
                plan card green, independent of which application it was. */
             const subscribedPlanIds = [...new Set(appList.flatMap((a) => a.subscribedPolicyIds || []))];
 
-            templateContent = {
+            const templateContent = {
                 isAuthenticated: req.isAuthenticated(),
                 applications: appList,
                 subscribedPlanIds: subscribedPlanIds,
@@ -520,15 +520,7 @@ const loadAPIContent = async (req, res) => {
             if (metaData.apiInfo.apiType == "MCP") {
                 html = await renderTemplateFromAPI(templateContent, orgID, orgName, "pages/mcp-landing", viewName);
             } else {
-                /* The API's own landing HTML, already compiled and cleaned up by
-                   registerPartials. Passed for this render only, never through the
-                   shared partial registry, and as a function so Handlebars inserts it
-                   as is instead of compiling the publisher's output a second time. */
-                const landingHtml = req.apiLandingContentHtml;
-                const runtimeOptions = typeof landingHtml === 'string'
-                    ? { partials: { [constants.FILE_NAME.API_CONTENT_PARTIAL_NAME]: () => landingHtml } }
-                    : undefined;
-                html = await renderTemplateFromAPI(templateContent, orgID, orgName, "pages/api-landing", viewName, runtimeOptions);
+                html = await renderTemplateFromAPI(templateContent, orgID, orgName, "pages/api-landing", viewName);
             }
         } catch (error) {
             logger.error(`Failed to load api content`, {
@@ -547,7 +539,6 @@ const loadAPIContent = async (req, res) => {
                 templateContent.errorMessage = constants.ERROR_MESSAGE.COMMON_ERROR_MESSAGE;
                 html = renderTemplate('../pages/error-page/page.hbs', "./src/defaultContent/" + 'layout/main.hbs', templateContent, true);
             }
-            res.send(html);
         }
         res.send(html);
     }
@@ -699,8 +690,9 @@ const loadDocument = async (req, res) => {
     if (req.originalUrl.includes('/mcp')) {
         baseDocUrl = '/' + orgName + '/views/' + viewName + "/mcp/" + apiHandle
     }
+    let html = "";
+    const partials = {};
     try {
-        const hbs = exphbs.create({});
         let templateContent = {
             "isAPIDefinition": false,
             "isWebSocketTryout": false,
@@ -894,7 +886,8 @@ const loadDocument = async (req, res) => {
             if (docType !== undefined && docName !== undefined) {
                 const filePath = path.join(process.cwd(), filePrefix + '../mock', apiHandle + "/" + docType + "/" + docName);
                 if (fs.existsSync(filePath) && (filePath.endsWith('.hbs') || filePath.endsWith('.html'))) {
-                    hbs.handlebars.registerPartial(constants.FILE_NAME.API_DOC_PARTIAL_NAME, fs.readFileSync(filePath, constants.CHARSET_UTF8));
+                    const documentContent = fs.readFileSync(filePath, constants.CHARSET_UTF8);
+                    partials[constants.FILE_NAME.API_DOC_PARTIAL_NAME] = (context) => renderPortalTemplate(documentContent, context);
                 }
                 apiMD = await loadMarkdown(docName, filePrefix + '../mock/' + apiHandle + "/" + docType);
             }
@@ -914,7 +907,7 @@ const loadDocument = async (req, res) => {
             };
             templateContent.showPlatformApiKeysNav = await shouldShowPlatformApiKeysNav(req, metaForNav, null);
             templateContent.showMcpSubscriptionsNav = shouldShowMcpSubscriptionsNav(apiMetadata);
-            html = renderTemplate(filePrefix + 'pages/docs/page.hbs', filePrefix + 'layout/main.hbs', templateContent, false);
+            html = renderTemplate(filePrefix + 'pages/docs/page.hbs', filePrefix + 'layout/main.hbs', templateContent, false, partials);
         } else {
 
             try {
@@ -956,12 +949,7 @@ const loadDocument = async (req, res) => {
                 };
                 templateContent.showPlatformApiKeysNav = await shouldShowPlatformApiKeysNav(req, metaForNav, null);
                 templateContent.showMcpSubscriptionsNav = shouldShowMcpSubscriptionsNav(apiMetadata[0]);
-                // The document named in the URL, already rendered by registerPartials.
-                const documentHtml = req.apiDocHtml;
-                const runtimeOptions = typeof documentHtml === 'string'
-                    ? { partials: { [constants.FILE_NAME.API_DOC_PARTIAL_NAME]: () => documentHtml } }
-                    : undefined;
-                html = await renderTemplateFromAPI(templateContent, orgID, orgName, "pages/docs", viewName, runtimeOptions);
+                html = await renderTemplateFromAPI(templateContent, orgID, orgName, "pages/docs", viewName);
             } catch (error) {
                 const templateContent = {
                     devportalMode: devportalMode,

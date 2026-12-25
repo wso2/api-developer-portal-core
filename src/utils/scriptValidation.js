@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2026, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,7 +11,7 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
@@ -92,7 +92,19 @@ const stripExpressions = (text) => stripComments(text).replace(HBS_EXPRESSION, '
 const ALLOWED_HANDLERS_AS_WRITTEN = new Set(ALLOWED_EVENT_HANDLERS);
 const ALLOWED_HANDLERS_RENDERED = new Set(ALLOWED_EVENT_HANDLERS.map(stripExpressions));
 
+/*
+ * Matches an allowed handler or script after rendering: the text as written, with a plain
+ * value - no quotes, brackets or character references - in place of each expression.
+ */
+const renderedForm = (text) => new RegExp('^' + text.split(HBS_EXPRESSION)
+    .map((literal) => literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('[\\w .:/@-]*') + '$');
+
+const matchesAny = (patterns) => ({ has: (text) => patterns.some((pattern) => pattern.test(text)) });
+const RENDERED_HANDLERS = matchesAny(ALLOWED_EVENT_HANDLERS.map(renderedForm));
+
 const URL_ATTRIBUTES = new Set(['href', 'src', 'action', 'formaction', 'xlink:href', 'data', 'poster', 'background']);
+const ANIMATION_TAGS = new Set(['animate', 'set']);
 // A scheme followed by an expression is blocked too, since the expression can render the colon.
 const BLOCKED_URL = /^((javascript|vbscript)(:|{{)|data:text\/html)/;
 
@@ -233,6 +245,9 @@ function validateMarkup(html, allowedHandlers) {
             if (attribute.value !== null && URL_ATTRIBUTES.has(attribute.name) && BLOCKED_URL.test(normalizeUrl(attribute.value))) {
                 reject('Script URLs are not allowed in uploaded themes', attribute.text);
             }
+            if (ANIMATION_TAGS.has(tag.name) && attribute.name === 'attributename' && URL_ATTRIBUTES.has((attribute.value || '').trim().toLowerCase())) {
+                reject('Animated links are not allowed in uploaded themes', attribute.text);
+            }
             if (tag.name === 'meta' && attribute.name === 'http-equiv' && /refresh/i.test(attribute.value || '')) {
                 reject('Meta refresh is not allowed in uploaded themes', attribute.text);
             }
@@ -240,96 +255,115 @@ function validateMarkup(html, allowedHandlers) {
     }
 }
 
+const ALLOWED_SCRIPTS = new Set([
+    "<script src='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js'></script>",
+    '<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>',
+    '<script src="https://js.stripe.com/v3/"></script>',
+    "<script src='/technical-scripts/search.js' defer></script>",
+    "<script src='/technical-scripts/filter.js' defer></script>",
+    "<script src='/technical-scripts/common.js' defer></script>",
+    "<script src='/technical-scripts/subscription.js' defer></script>",
+    "<script src='/technical-scripts/add-application-form.js' defer></script>",
+    "<script src='/technical-scripts/platform-subscription.js' defer></script>",
+    "<script src='/technical-scripts/subscription-modal.js' defer></script>",
+    "<script src='/technical-scripts/subscriptions-page.js' defer></script>",
+    "<script src='/technical-scripts/paginate.js' defer></script>",
+    "<script src='/technical-scripts/platform-api-keys-page.js' defer></script>",
+    '<script src="/technical-scripts/oauth2-key-generation.js" defer></script>',
+    '<script src="/technical-scripts/api-key-generation.js" defer></script>',
+    '<script src="/technical-scripts/billing.js" defer></script>',
+    "<script src='/technical-scripts/delete-confirmation-modal.js' defer></script>",
+    "<script src='/technical-scripts/api-flow-detail.js' defer></script>",
+    "<script src='/technical-scripts/api-workflows.js' defer></script>",
+    "<script src='/technical-scripts/api-agent-prompt.js' defer></script>",
+    '<script src="/technical-scripts/home-discover.js" defer></script>',
+    "<script src='/technical-scripts/home-particles.js' defer></script>",
+    '<script src="/technical-scripts/particles.js" defer></script>',
+    '<script src="https://cdn.jsdelivr.net/npm/@jentic/arazzo-ui@1.0.0-alpha.30/dist/arazzo-ui.js" integrity="sha256-OYzURPQLK+lup5rGo+IQmVbjWOjVgjURBWDDtMHIOaw=" crossorigin="anonymous"></script>',
+    '<script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js" integrity="sha256-Rdw90D3AegZwWiwpibjH9wkBPwS9U4bjJ51ORH8H69c=" crossorigin="anonymous"></script>',
+    '<script src="https://cdn.jsdelivr.net/npm/marked@13.0.3/marked.min.js" integrity="sha256-Wt6n2O5BpwD8zBS7nVAxBPBHDMF6hK0+Fn0/UlHq4No=" crossorigin="anonymous"></script>',
+    '<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.7/purify.min.js" integrity="sha512-78KH17QLT5e55GJqP76vutp1D2iAoy06WcYBXB6iBCsmO6wWzx0Qdg8EDpm8mKXv68BcvHOyeeP4wxAL0twJGQ==" crossorigin="anonymous"></script>',
+]);
+const ALLOWED_INLINE_SCRIPTS = new Set([
+    // Reo analytics loader (src/defaultContent/layout/main.hbs)
+    "<script type=\"text/javascript\">\n      !function(){var e,t,n;e=\"{{portalConfigs.reoClientID}}\",t=function(){Reo.init({clientID:\"{{portalConfigs.reoClientID}}\"})},(n=document.createElement(\"script\")).src=\"https://static.reo.dev/\"+e+\"/reo.js\",n.defer=!0,n.onload=t,document.head.appendChild(n)}();\n    </script>",
+    // Token-map JSON data island (api-landing/partials/api-subscription-plans.hbs)
+    "<script id=\"token-map-data\" type=\"application/json\">{{{jsonSafePlatformSubscriptions ../platformSubscriptions}}}</script>",
+    // Token-meta bootstrap (api-landing/partials/api-subscription-plans.hbs)
+    "<script>\n                    (function() {\n                        var data = JSON.parse(document.getElementById('token-map-data').textContent || '[]');\n                        window.__tokenMeta = window.__tokenMeta || {};\n                        data.forEach(function(sub) {\n                            // store only non-sensitive metadata and masked token\n                            window.__tokenMeta[sub.subscriptionId] = {\n                                maskedToken: sub.maskedToken,\n                                customerName: sub.customerName,\n                                subscriptionPlanName: sub.subscriptionPlanName,\n                                status: sub.status\n                            };\n                        });\n                        // expose orgID for on-demand fetches\n                        window.__subscriptionOrgID = \"{{@root.orgID}}\";\n                    })();\n                </script>",
+    // Existing-subs JSON data island (api-landing/partials/api-subscription-plans.hbs)
+    "<script id=\"existing-subs-data\" type=\"application/json\">{{{json platformSubscriptions}}}</script>",
+    "<script id=\"existing-subs-data\" type=\"application/json\">{{{jsonSafePlatformSubscriptions platformSubscriptions}}}</script>",
+    // API flows JSON data island (pages/api-flows/page.hbs)
+    "<script type=\"application/json\" id=\"apiFlowsDataContainer\">{{{json apiFlows}}}</script>",
+    /* AI agent data islands. These are exact-string matches, so they have to track
+       the pages byte for byte: main added the apiPath key to both pages (the
+       shared script reads data.apiPath to choose /api/ or /mcp/ for the markdown
+       route), which put both templates outside this list until these entries were
+       updated - and a template that is not on it is a 400 from the theme upload
+       endpoint, so a customer editing the default theme could not re-upload it. */
+    // pages/api-landing/page.hbs
+    "<script type=\"application/json\" id=\"apiAgentData\">{\"baseUrl\":\"{{baseUrl}}\",\"apiHandle\":\"{{apiMetadata.apiHandle}}\",\"apiPath\":\"api\"}</script>",
+    // pages/mcp-landing/page.hbs
+    "<script type=\"application/json\" id=\"apiAgentData\">{\"baseUrl\":\"{{baseUrl}}\",\"apiHandle\":\"{{apiMetadata.apiHandle}}\",\"apiPath\":\"mcp\"}</script>",
+    // Home discover data island (pages/home/page.hbs)
+    "<script type=\"application/json\" id=\"homeDiscoverData\">{\"baseUrl\":\"{{baseUrl}}\"}</script>",
+    // Existing-subs bootstrap (api-landing/partials/api-subscription-plans.hbs)
+    "<script>\n                (function() {\n                    window.__subscriptionOrgID = window.__subscriptionOrgID || \"{{@root.orgID}}\";\n                    var raw = document.getElementById('existing-subs-data').textContent || '[]';\n                    try {\n                        var parsed = JSON.parse(raw);\n                        window.existingPlatformSubscriptions = parsed.map(function(sub) {\n                            return { subscriptionId: sub.subscriptionId, subscriptionPlanName: sub.subscriptionPlanName, status: sub.status };\n                        });\n                    } catch (e) {\n                        window.existingPlatformSubscriptions = [];\n                    }\n                })();\n            </script>",
+    // tokenMap + orgID bootstrap (api-subscriptions/partials/api-subscription-list.hbs
+    // and subscriptions/partials/subscription-list.hbs)
+    "<script>\n                window.__tokenMap = window.__tokenMap || {};\n                window.__subscriptionOrgID = \"{{@root.orgID}}\";\n            </script>",
+    // Modal click handler (apis/partials/api-listing.hbs)
+    "<script>\n    (function(){\n      function findClosest(el, selector){\n        while(el && el !== document){\n          if(el.matches && el.matches(selector)) return el;\n          el = el.parentNode;\n        }\n        return null;\n      }\n\n      document.addEventListener('click', function(e){\n        var modalTrigger = findClosest(e.target, '[data-modal]');\n        if(modalTrigger){\n          e.preventDefault();\n          if(modalTrigger.classList.contains('is-readonly') || modalTrigger.getAttribute('aria-disabled') === 'true'){\n            return;\n          }\n          if(typeof loadModal === 'function'){\n            loadModal(modalTrigger.getAttribute('data-modal'));\n          } else {\n            var id = modalTrigger.getAttribute('data-modal');\n            var el = document.getElementById(id);\n            if(el) {\n              el.style.display = 'flex';\n              document.body.classList.add('modal-open');\n              if(typeof prepareSubscriptionModal === 'function') {\n                try { prepareSubscriptionModal(id); } catch(err) { /* noop */ }\n              }\n            }\n          }\n          return;\n        }\n\n        var nav = findClosest(e.target, '[data-href]');\n        if(nav){\n          var href = nav.getAttribute('data-href');\n          if(href){ window.location.href = href; }\n        }\n      }, false);\n    })();\n  </script>",
+]);
+
+const RENDERED_INLINE_SCRIPTS = matchesAny([...ALLOWED_INLINE_SCRIPTS].map(renderedForm));
+const SCRIPT_ELEMENT = /<script\b[^>]*>[\s\S]*?<\/script\s*>/gi;
+
+/** Checks every script element against the lists above and returns the markup without them. */
+function checkScriptElements(markup, inlineScripts) {
+    for (const [element] of markup.matchAll(SCRIPT_ELEMENT)) {
+        const script = element.trim();
+        const openingTag = script.match(/^<script\b[^>]*>/i)?.[0] || '';
+        const hasSrc = /\bsrc\s*=/i.test(openingTag);
+
+        if (!hasSrc) {
+            const isEmpty = /^<script[^>]*>\s*<\/script>$/i.test(script);
+            if (!isEmpty && !inlineScripts.has(script)) {
+                reject('Inline scripts are not allowed in uploaded themes', script);
+            }
+        } else if (!ALLOWED_SCRIPTS.has(script)) {
+            reject('Additional scripts not allowed', script);
+        }
+    }
+    const withoutScripts = markup.replace(SCRIPT_ELEMENT, '');
+    if (/<script\b/i.test(withoutScripts)) {
+        reject('Script tags must be closed in uploaded themes', '<script>');
+    }
+    return withoutScripts;
+}
+
+/**
+ * Checks the HTML that a stored theme template rendered to. Same rules as validateScripts,
+ * which sees the template source on upload.
+ *
+ * @param {string} html
+ * @param {string} [marker] prefix of the placeholders for the portal's own HTML. They are
+ *        replaced later, so they must stand where an element can stand.
+ */
+function validateRenderedMarkup(html, marker) {
+    // Braces have no special meaning in rendered HTML, but readTags() treats them as expressions.
+    const withoutScripts = checkScriptElements(html, RENDERED_INLINE_SCRIPTS).replace(/{{|}}/g, '  ');
+    validateMarkup(withoutScripts, RENDERED_HANDLERS);
+    if (marker && readTags(withoutScripts).some((tag) => tag.attributes.some((attribute) => attribute.text.includes(marker)))) {
+        reject('Page parts must not be placed inside a tag', marker);
+    }
+}
+
 function validateScripts(strContent) {
     try {
-        const allowedScripts = new Set([
-            "<script src='https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js'></script>",
-            '<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>',
-            '<script src="https://js.stripe.com/v3/"></script>',
-            "<script src='/technical-scripts/search.js' defer></script>",
-            "<script src='/technical-scripts/filter.js' defer></script>",
-            "<script src='/technical-scripts/common.js' defer></script>",
-            "<script src='/technical-scripts/subscription.js' defer></script>",
-            "<script src='/technical-scripts/add-application-form.js' defer></script>",
-            "<script src='/technical-scripts/platform-subscription.js' defer></script>",
-            "<script src='/technical-scripts/subscription-modal.js' defer></script>",
-            "<script src='/technical-scripts/subscriptions-page.js' defer></script>",
-            "<script src='/technical-scripts/paginate.js' defer></script>",
-            "<script src='/technical-scripts/platform-api-keys-page.js' defer></script>",
-            '<script src="/technical-scripts/oauth2-key-generation.js" defer></script>',
-            '<script src="/technical-scripts/api-key-generation.js" defer></script>',
-            '<script src="/technical-scripts/billing.js" defer></script>',
-            "<script src='/technical-scripts/delete-confirmation-modal.js' defer></script>",
-            "<script src='/technical-scripts/api-flow-detail.js' defer></script>",
-            "<script src='/technical-scripts/api-workflows.js' defer></script>",
-            "<script src='/technical-scripts/api-agent-prompt.js' defer></script>",
-            '<script src="/technical-scripts/home-discover.js" defer></script>',
-            "<script src='/technical-scripts/home-particles.js' defer></script>",
-            '<script src="/technical-scripts/particles.js" defer></script>',
-            '<script src="https://cdn.jsdelivr.net/npm/@jentic/arazzo-ui@1.0.0-alpha.30/dist/arazzo-ui.js" integrity="sha256-OYzURPQLK+lup5rGo+IQmVbjWOjVgjURBWDDtMHIOaw=" crossorigin="anonymous"></script>',
-            '<script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js" integrity="sha256-Rdw90D3AegZwWiwpibjH9wkBPwS9U4bjJ51ORH8H69c=" crossorigin="anonymous"></script>',
-            '<script src="https://cdn.jsdelivr.net/npm/marked@13.0.3/marked.min.js" integrity="sha256-Wt6n2O5BpwD8zBS7nVAxBPBHDMF6hK0+Fn0/UlHq4No=" crossorigin="anonymous"></script>',
-            '<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.2.7/purify.min.js" integrity="sha512-78KH17QLT5e55GJqP76vutp1D2iAoy06WcYBXB6iBCsmO6wWzx0Qdg8EDpm8mKXv68BcvHOyeeP4wxAL0twJGQ==" crossorigin="anonymous"></script>',
-        ]);
-        const allowedInlineScripts = new Set([
-            // Reo analytics loader (src/defaultContent/layout/main.hbs)
-            "<script type=\"text/javascript\">\n      !function(){var e,t,n;e=\"{{portalConfigs.reoClientID}}\",t=function(){Reo.init({clientID:\"{{portalConfigs.reoClientID}}\"})},(n=document.createElement(\"script\")).src=\"https://static.reo.dev/\"+e+\"/reo.js\",n.defer=!0,n.onload=t,document.head.appendChild(n)}();\n    </script>",
-            // Token-map JSON data island (api-landing/partials/api-subscription-plans.hbs)
-            "<script id=\"token-map-data\" type=\"application/json\">{{{jsonSafePlatformSubscriptions ../platformSubscriptions}}}</script>",
-            // Token-meta bootstrap (api-landing/partials/api-subscription-plans.hbs)
-            "<script>\n                    (function() {\n                        var data = JSON.parse(document.getElementById('token-map-data').textContent || '[]');\n                        window.__tokenMeta = window.__tokenMeta || {};\n                        data.forEach(function(sub) {\n                            // store only non-sensitive metadata and masked token\n                            window.__tokenMeta[sub.subscriptionId] = {\n                                maskedToken: sub.maskedToken,\n                                customerName: sub.customerName,\n                                subscriptionPlanName: sub.subscriptionPlanName,\n                                status: sub.status\n                            };\n                        });\n                        // expose orgID for on-demand fetches\n                        window.__subscriptionOrgID = \"{{@root.orgID}}\";\n                    })();\n                </script>",
-            // Existing-subs JSON data island (api-landing/partials/api-subscription-plans.hbs)
-            "<script id=\"existing-subs-data\" type=\"application/json\">{{{json platformSubscriptions}}}</script>",
-            // API flows JSON data island (pages/api-flows/page.hbs)
-            "<script type=\"application/json\" id=\"apiFlowsDataContainer\">{{{json apiFlows}}}</script>",
-            /* AI agent data islands. These are exact-string matches, so they have to track
-               the pages byte for byte: main added the apiPath key to both pages (the
-               shared script reads data.apiPath to choose /api/ or /mcp/ for the markdown
-               route), which put both templates outside this list until these entries were
-               updated - and a template that is not on it is a 400 from the theme upload
-               endpoint, so a customer editing the default theme could not re-upload it. */
-            // pages/api-landing/page.hbs
-            "<script type=\"application/json\" id=\"apiAgentData\">{\"baseUrl\":\"{{baseUrl}}\",\"apiHandle\":\"{{apiMetadata.apiHandle}}\",\"apiPath\":\"api\"}</script>",
-            // pages/mcp-landing/page.hbs
-            "<script type=\"application/json\" id=\"apiAgentData\">{\"baseUrl\":\"{{baseUrl}}\",\"apiHandle\":\"{{apiMetadata.apiHandle}}\",\"apiPath\":\"mcp\"}</script>",
-            // Home discover data island (pages/home/page.hbs)
-            "<script type=\"application/json\" id=\"homeDiscoverData\">{\"baseUrl\":\"{{baseUrl}}\"}</script>",
-            // Existing-subs bootstrap (api-landing/partials/api-subscription-plans.hbs)
-            "<script>\n                (function() {\n                    window.__subscriptionOrgID = window.__subscriptionOrgID || \"{{@root.orgID}}\";\n                    var raw = document.getElementById('existing-subs-data').textContent || '[]';\n                    try {\n                        var parsed = JSON.parse(raw);\n                        window.existingPlatformSubscriptions = parsed.map(function(sub) {\n                            return { subscriptionId: sub.subscriptionId, subscriptionPlanName: sub.subscriptionPlanName, status: sub.status };\n                        });\n                    } catch (e) {\n                        window.existingPlatformSubscriptions = [];\n                    }\n                })();\n            </script>",
-            // tokenMap + orgID bootstrap (api-subscriptions/partials/api-subscription-list.hbs
-            // and subscriptions/partials/subscription-list.hbs)
-            "<script>\n                window.__tokenMap = window.__tokenMap || {};\n                window.__subscriptionOrgID = \"{{@root.orgID}}\";\n            </script>",
-            // Modal click handler (apis/partials/api-listing.hbs)
-            "<script>\n    (function(){\n      function findClosest(el, selector){\n        while(el && el !== document){\n          if(el.matches && el.matches(selector)) return el;\n          el = el.parentNode;\n        }\n        return null;\n      }\n\n      document.addEventListener('click', function(e){\n        var modalTrigger = findClosest(e.target, '[data-modal]');\n        if(modalTrigger){\n          e.preventDefault();\n          if(modalTrigger.classList.contains('is-readonly') || modalTrigger.getAttribute('aria-disabled') === 'true'){\n            return;\n          }\n          if(typeof loadModal === 'function'){\n            loadModal(modalTrigger.getAttribute('data-modal'));\n          } else {\n            var id = modalTrigger.getAttribute('data-modal');\n            var el = document.getElementById(id);\n            if(el) {\n              el.style.display = 'flex';\n              document.body.classList.add('modal-open');\n              if(typeof prepareSubscriptionModal === 'function') {\n                try { prepareSubscriptionModal(id); } catch(err) { /* noop */ }\n              }\n            }\n          }\n          return;\n        }\n\n        var nav = findClosest(e.target, '[data-href]');\n        if(nav){\n          var href = nav.getAttribute('data-href');\n          if(href){ window.location.href = href; }\n        }\n      }, false);\n    })();\n  </script>",
-        ]);
-
         const markup = stripComments(strContent);
-        const scriptRegex = /<script\b[^>]*>[\s\S]*?<\/script\s*>/gi;
-        let match;
-
-        while ((match = scriptRegex.exec(markup)) !== null) {
-            const script = match[0].trim();
-            const openingTag = script.match(/^<script\b[^>]*>/i)?.[0] || '';
-            const hasSrc = /\bsrc\s*=/i.test(openingTag);
-
-            if (!hasSrc) {
-                const isEmpty = /^<script[^>]*>\s*<\/script>$/i.test(script);
-                if (isEmpty || allowedInlineScripts.has(script)) {
-                    continue;
-                }
-                logger.error("Script validation failed: inline scripts are not allowed", { script });
-                throw new CustomError(400, constants.ERROR_CODE[400], `Inline scripts are not allowed in uploaded themes: ${script}`);
-            }
-            if (!allowedScripts.has(script)) {
-                logger.error("Script validation failed: disallowed script tag found", { script });
-                throw new CustomError(400, constants.ERROR_CODE[400], `Additional scripts not allowed: ${script}`);
-            }
-        }
-
-        const withoutScripts = markup.replace(scriptRegex, '');
-        if (/<script\b/i.test(withoutScripts)) {
-            reject('Script tags must be closed in uploaded themes', '<script>');
-        }
+        const withoutScripts = checkScriptElements(markup, ALLOWED_INLINE_SCRIPTS);
         const expressionInTagName = withoutScripts.match(/<\/?[a-zA-Z0-9:-]*{{/);
         if (expressionInTagName) {
             reject('Tag names must not contain template expressions', expressionInTagName[0]);
@@ -350,4 +384,5 @@ function validateScripts(strContent) {
 
 module.exports = {
     validateScripts,
+    validateRenderedMarkup,
 };

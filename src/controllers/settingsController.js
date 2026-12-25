@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2024, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,16 +11,14 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
-/* eslint-disable no-undef */
 const { renderGivenTemplate, toTemplateProfile } = require('../utils/util');
 const fs = require('fs');
 const path = require('path');
 const logger = require('../config/logger');
-const { logUserAction } = require('../middlewares/auditLogger');
 const adminDao = require('../dao/admin');
 const IdentityProviderDTO = require("../dto/identityProvider");
 const config = require(process.cwd() + '/config.json');
@@ -42,7 +40,6 @@ const loadOrgSettingsPage = async (req, res) => {
         baseUrl: req.params.orgName,
         orgContent: true,
     };
-    let layoutResponse = "";
     let views;
     try {
         if (config.mode === constants.DEV_MODE) {
@@ -91,9 +88,9 @@ const loadOrgSettingsPage = async (req, res) => {
 
             templateContent.profile = toTemplateProfile(req.user);
         }
-        layoutResponse = fs.readFileSync(layoutPath, constants.CHARSET_UTF8);
+        const layoutResponse = fs.readFileSync(layoutPath, constants.CHARSET_UTF8);
         const templateResponse = fs.readFileSync(completeTemplatePath, constants.CHARSET_UTF8);
-        let html = await renderGivenTemplate(templateResponse, layoutResponse, templateContent);
+        let html = await renderGivenTemplate(templateResponse, layoutResponse, templateContent, { portalLayout: true });
         res.send(html);
     } catch (error) {
         logger.error(`Error while loading org settings page`, {
@@ -148,7 +145,7 @@ const loadPortalPage = async (req, res) => {
         const layoutPath = path.join(require.main.filename, '..', 'pages', 'layout', 'main.hbs');
         const templateResponse = fs.readFileSync(completeTemplatePath, constants.CHARSET_UTF8);
         const layoutResponse = fs.readFileSync(layoutPath, constants.CHARSET_UTF8);
-        const html = await renderGivenTemplate(templateResponse, layoutResponse, templateContent);
+        const html = await renderGivenTemplate(templateResponse, layoutResponse, templateContent, { portalLayout: true });
         res.send(html);
 
     } catch (error) {
@@ -186,7 +183,7 @@ const loadEditOrganizationPage = async (req, res) => {
         const layoutPath = path.join(require.main.filename, '..', 'pages', 'layout', 'main.hbs');
         const templateResponse = fs.readFileSync(completeTemplatePath, constants.CHARSET_UTF8);
         const layoutResponse = fs.readFileSync(layoutPath, constants.CHARSET_UTF8);
-        const html = await renderGivenTemplate(templateResponse, layoutResponse, templateContent);
+        const html = await renderGivenTemplate(templateResponse, layoutResponse, templateContent, { portalLayout: true });
         res.send(html);
     } catch (error) {
         logger.error(`Error while loading edit organization setting page`, {
@@ -205,7 +202,7 @@ const loadCreateOrganizationPage = async (req, res) => {
         const layoutPath = path.join(require.main.filename, '..', 'pages', 'layout', 'main.hbs');
         const templateResponse = fs.readFileSync(completeTemplatePath, constants.CHARSET_UTF8);
         const layoutResponse = fs.readFileSync(layoutPath, constants.CHARSET_UTF8);
-        const html = await renderGivenTemplate(templateResponse, layoutResponse, templateContent);
+        const html = await renderGivenTemplate(templateResponse, layoutResponse, templateContent, { portalLayout: true });
         res.send(html);
     } catch (error) {
         logger.error(`Error while loading create organization setting page`, {
