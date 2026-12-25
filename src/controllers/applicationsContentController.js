@@ -18,7 +18,6 @@
 const { renderTemplate, renderGivenTemplate, loadLayoutFromAPI, invokeApiRequest, toTemplateProfile } = require('../utils/util');
 const config = require(process.cwd() + '/config');
 const logger = require('../config/logger');
-const { logUserAction } = require('../middlewares/auditLogger');
 const constants = require('../utils/constants');
 const path = require('path');
 const fs = require('fs');
@@ -810,30 +809,6 @@ async function getApplicationKeys(applicationList, req) {
     }
 }
 
-async function getAllAPIs(req) {
-    try {
-        return await util.invokeApiRequest(req, 'GET', `${controlPlaneUrl}/apis`);
-    } catch (error) {
-        logger.error("Error occurred while loading APIs", {
-            error: error.message,
-            stack: error.stack
-        });
-        throw error;
-    }
-}
-
-const getSubscribedApis = async (req, appId) => {
-    try {
-        return await util.invokeApiRequest(req, 'GET', `${controlPlaneUrl}/subscriptions?applicationId=${appId}`);
-    } catch (error) {
-        logger.error("Error occurred while loading subscriptions", {
-            applicationId: appId,
-            error: error.message,
-            stack: error.stack
-        });
-        throw error;
-    }
-}
 async function getMockApplication() {
     const mockApplicationMetaDataPath = path.join(process.cwd(), filePrefix + '../mock/Applications/DefaultApplication', 'DefaultApplication.json');
     const mockApplicationMetaData = JSON.parse(fs.readFileSync(mockApplicationMetaDataPath, 'utf-8'));

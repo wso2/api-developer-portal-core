@@ -15,7 +15,6 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-const configurePassport = require('../middlewares/passport');
 const passport = require('passport');
 const logger = require('../config/logger');
 const { logUserAction } = require('../middlewares/auditLogger');
@@ -208,7 +207,7 @@ const handleLogOut = async (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (req.user && req.user.accessToken) {
         const referer = req.get('referer');
-        const regex = /(.+\/views\/[^\/]+)\/?/;
+        const regex = /(.+\/views\/[^/]+)\/?/;
         const match = referer.match(regex);
         const logoutURL = match ? match[1] : null;
         req.logout((err) => {

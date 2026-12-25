@@ -94,7 +94,7 @@ class SDKJobService extends EventEmitter {
     }
 
     async runJob(jobId, jobPayload) {
-        let mergedSpec, apiSpecs, apiHandles, sdkResult, finalZipPath, baseSdkName, redisKey;
+        let mergedSpec, apiSpecs, apiHandles, sdkResult, finalZipPath, redisKey;
 
         jobPayload = { ...jobPayload, jobId };
 
@@ -126,7 +126,6 @@ class SDKJobService extends EventEmitter {
                 task: async (reportProgress) => {
                     const result = await this.performAppCodeGenerationTask(jobPayload, sdkResult, mergedSpec, reportProgress);
                     finalZipPath = result.finalZipPath;
-                    baseSdkName = result.baseSdkName;
                 }
             }
         ];
@@ -162,7 +161,7 @@ class SDKJobService extends EventEmitter {
                 await this.checkJobCancellation(jobId);
             }
             
-            const { selectedAPIs, sdkConfiguration, orgName, applicationId } = jobPayload;
+            const { selectedAPIs, sdkConfiguration } = jobPayload;
             
             const resultData = {
                 selectedAPIs: selectedAPIs,
@@ -238,7 +237,7 @@ class SDKJobService extends EventEmitter {
 
     async performSdkGenerationTask(jobPayload, mergedSpec, reportProgress) {
         try {            
-            const { sdkConfiguration, orgName, applicationId, jobId } = jobPayload;
+            const { sdkConfiguration, jobId } = jobPayload;
             
             reportProgress(50); // 50% of 20% = 10% overall (40% total)
             const sdkResult = await this.generateSDKWithOpenAPIGenerator(
@@ -482,13 +481,6 @@ class SDKJobService extends EventEmitter {
 
     async emitProgress(jobId, progressData) {
         try {
-            const progressPayload = {
-                jobId,
-                ...progressData
-            };
-
-            const { currentStep, progress } = progressData;
-
             const published = await redisService.publishProgress(jobId, progressData);
 
             if (!published) {
@@ -755,7 +747,7 @@ class SDKJobService extends EventEmitter {
             ];
             
             // Execute openapi-generator
-            const { stdout, stderr } = await execFileAsync('npx', generatorArgs, {
+            await execFileAsync('npx', generatorArgs, {
                 cwd: specDir,
                 timeout: 120000
             });
@@ -1073,7 +1065,6 @@ class SDKJobService extends EventEmitter {
                 if (await fs.promises.access(fullPath).then(() => true).catch(() => false)) {
                     // Check if this directory contains the expected subdirectories
                     const hasApiDir = await fs.promises.access(path.join(fullPath, 'api')).then(() => true).catch(() => false);
-                    const hasAuthDir = await fs.promises.access(path.join(fullPath, 'auth')).then(() => true).catch(() => false);
                     const hasModelDir = await fs.promises.access(path.join(fullPath, 'model')).then(() => true).catch(() => false);
                     
                     if (hasApiDir && hasModelDir) {

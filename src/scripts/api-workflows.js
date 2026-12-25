@@ -17,18 +17,6 @@
  */
 
 /**
- * Extract org and view names from the current URL
- * URL format: /orgName/views/viewName/api-flows
- */
-function getOrgAndViewFromURL() {
-    const pathParts = window.location.pathname.split('/').filter(p => p);
-    // Format: [orgName, views, viewName, api-flows]
-    const orgName = pathParts[0];
-    const viewName = pathParts[2];
-    return { orgName, viewName };
-}
-
-/**
  * Open the agent prompt modal using data already on the page
  */
 function openAgentPromptModal(handle, flowName) {

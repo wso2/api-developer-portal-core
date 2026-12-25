@@ -1,3 +1,21 @@
+/*
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
+ *
+ * Choreo Labs licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
 document.addEventListener("DOMContentLoaded", () => {
   checkQueryParamsAndLoadModal();
   wireStripeReturnIfPresent();
@@ -38,34 +56,11 @@ document.addEventListener("DOMContentLoaded", () => {
 // backend endpoints (keep your existing base)
 const DEVPORTAL_BASE = "/devportal";
 
-// UI behavior
-const POLL_AFTER_PAYMENT_MS = 2500;
-const POLL_MAX_ATTEMPTS = 20;
-
 // Store the Stripe checkout instance globally so we can destroy it
 let currentStripeCheckout = null;
 
 // Flag to prevent duplicate payment processing
 let isProcessingPayment = false;
-
-// If you render these into the template, use them.
-// Example in HBS:
-// <script>
-//   window.__API_META__ = {{{json apiMetadata}}};
-// </script>
-function getApiMeta() {
-  return window.__API_META__ || null;
-}
-
-function isMonetizationEnabled() {
-  const meta = getApiMeta();
-  return !!meta?.monetizationInfo?.enabled;
-}
-
-function getBillingEngine() {
-  const meta = getApiMeta();
-  return (meta?.monetizationInfo?.billingEngine || "").toUpperCase();
-}
 
 /**
  * Each plan card should provide whether it's paid.
@@ -210,7 +205,6 @@ function showApplicationForm() {
 
 // Function to handle application creation
 async function handleCreateSubscribe() {
-    const urlParams = new URLSearchParams(window.location.search);
     try {
         // Sanitize the application name
         const appName = document.getElementById('appName').value.trim().replace(/[^a-zA-Z0-9\s]/g, '');
@@ -602,7 +596,6 @@ function closeStripeCheckoutModal() {
 async function wireStripeReturnIfPresent() {
   const params = new URLSearchParams(window.location.search);
   const sessionId = params.get("session_id");
-  const dpSubId = params.get("dp_sub_id");
   const orgId = params.get("org_id");
   
   if (!sessionId) return;
@@ -655,7 +648,6 @@ async function wireStripeReturnIfPresent() {
     });
 
     if (response.ok) {
-      const result = await response.json();
       await showAlert("Payment successful! Your subscription is now active.", "success");
       
       // Wait a moment before redirecting
@@ -1145,7 +1137,6 @@ async function landingSubscribeAndCheckout(orgID, apiID, apiReferenceID, policyI
 
   const card = document.getElementById(`subscriptionCard-${policyID}`);
   const subscribeButton = buttonElement || (card ? card.querySelector(".common-btn-primary") : null);
-  const messageOverlay = card ? card.querySelector(".message-overlay") : null;
 
   try {
     // Get application ID from landing page hidden field
@@ -1232,7 +1223,6 @@ async function landingSubscribeAndCheckout(orgID, apiID, apiReferenceID, policyI
  */
 async function subscribeAndCheckout(orgID, apiID, apiReferenceID, policyID, policyName, applicationID = '') {
   const card = getSubscriptionCard(apiID, policyID);
-  const subscribeButton = card ? card.querySelector(".common-btn-primary") : null;
   const messageOverlay = card ? card.querySelector(".message-overlay") : null;
 
   try {

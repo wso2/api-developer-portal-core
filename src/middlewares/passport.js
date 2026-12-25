@@ -18,19 +18,11 @@
 const passport = require('passport');
 const OAuth2Strategy = require('passport-oauth2');
 const jwt = require('jsonwebtoken');
-const https = require('https');
 const constants = require('../utils/constants');
-const util = require('../utils/util');
-const config = require(process.cwd() + '/config.json');
-const secret = require(process.cwd() + '/secret.json');
 
 
 async function configurePassport(authJsonContent, claimNames) {
   
-    //set scopes to call API Manager REST apis
-    const requestedScopes = "openid profile apim:subscribe admin dev";
-    let scope = requestedScopes.split(" ");
-    scope.push(...(authJsonContent.scope ? authJsonContent.scope.split(" ") : ""));
     const strategy = new OAuth2Strategy({
         name: 'Asgardeo',
         issuer: authJsonContent.issuer,
@@ -39,7 +31,6 @@ async function configurePassport(authJsonContent, claimNames) {
         userInfoURL: authJsonContent.userInfoURL,
         clientID: authJsonContent.clientId,
         callbackURL: authJsonContent.callbackURL,
-        scope: scope,
         pkce: true,
         state: true,
         logoutURL: process.env.OAUTH2_LOGOUT_ENDPOINT,

@@ -29,11 +29,9 @@ const { Sequelize } = require("sequelize");
 const adminService = require('../services/adminService');
 const apiDao = require('../dao/apiMetadata');
 const { trackAppCreationStart, trackAppCreationEnd, trackAppDeletion, trackGenerateKey } = require('../utils/telemetry');
-const fs = require('fs');
 const yaml = require('js-yaml');
 const { ImportedApplicationDTO, ApplicationKey } = require('../dto/importedApplication');
 const { CustomError } = require('../utils/errors/customErrors');
-const { APIMetadata, APILabels } = require('../models/apiMetadata');
 const sequelize = require('../db/sequelize');
 const monetizationService = require('../services/monetizationService');
 const { createSubscriptionValidator, getRequestUserId } = require('../services/subscriptionValidation');
@@ -293,7 +291,7 @@ const generateAPIKeys = async (req, res) => {
                 sharedToken: false,
                 tokenType: constants.TOKEN_TYPES.API_KEY
             }
-            let applicationKeyMappingPortal = await sequelize.transaction({ timeout: 60000 }, async (t) => {
+            await sequelize.transaction({ timeout: 60000 }, async (t) => {
                 return await adminDao.createApplicationKeyMapping(appKeyMappping, t);
             });
 
@@ -640,7 +638,7 @@ const importApplications = async (req, res) => {
                         const applicationKey = new ApplicationKey(keyEntry);
                         // Use keyEntry data for creating application-key mapping
                         try {
-                            const createdKeyMapping = await adminService.createAppKeyMappingOnBehalfOfUser(
+                            await adminService.createAppKeyMappingOnBehalfOfUser(
                                 controlPlaneApplication.applicationId,
                                 keyManager,
                                 applicationKey.consumerKey,

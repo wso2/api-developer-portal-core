@@ -16,8 +16,6 @@
  * under the License.
  */
 
-/* eslint-disable no-undef */
-/* eslint-disable no-unused-vars */
 document.addEventListener('DOMContentLoaded', function () {
     
     const createViewBtn = document.getElementById('createViewBtn');

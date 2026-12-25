@@ -18,7 +18,6 @@
 const path = require('path');
 const fs = require('fs');
 const logger = require('../config/logger');
-const { logUserAction } = require('../middlewares/auditLogger');
 const { renderTemplate, renderTemplateFromAPI } = require('../utils/util');
 const { renderPortalTemplate } = require('../utils/templateEngine');
 const { trackHomePageVisit } = require('../utils/telemetry');

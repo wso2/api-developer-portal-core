@@ -95,16 +95,7 @@ const loadCustomContent = async (req, res) => {
                 });
             }
             content[constants.BASE_URL_NAME] = '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName;
-            let profile = null;
-            if (req.user) {
-                profile = {
-                    imageURL: req.user.imageURL,
-                    firstName: req.user.firstName,
-                    lastName: req.user.lastName,
-                    email: req.user.email,
-                    isAdmin: req.user.isAdmin,
-                }
-            }
+            content.profile = req.isAuthenticated() ? toTemplateProfile(req.user) : null;
             html = await renderTemplateFromAPI(content, orgId, orgName, filePath, viewName);
         } catch (error) {
             /* A path with no page behind it is a 404, not a server error. This branch used

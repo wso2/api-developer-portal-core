@@ -1117,7 +1117,7 @@ const updateSubscription = async (req, res) => {
                             status = "BLOCKED";
                         }
 
-                        const response = await invokeApiRequest(req, 'PUT', `${controlPlaneUrl}/subscriptions/${subscriptionRefID}`, {}, {
+                        await invokeApiRequest(req, 'PUT', `${controlPlaneUrl}/subscriptions/${subscriptionRefID}`, {}, {
                             apiId: apiReferenceID,
                             applicationId: cpAppRef,
                             requestedThrottlingPolicy: policyName,
@@ -1259,7 +1259,7 @@ const createAppKeyMapping = async (req, res) => {
         await sequelize.transaction({
             timeout: 60000,
         }, async (t) => {
-            const { applicationName, apis, tokenType, tokenDetails, provider, clientID } = req.body;
+            const { applicationName, tokenDetails, clientID } = req.body;
             const appIDResponse = await adminDao.getApplicationID(orgID, userID, applicationName);
             let appID;
             if (appIDResponse) {
@@ -1376,7 +1376,7 @@ const createAppKeyMapping = async (req, res) => {
 
             let subscriptionScopes = [];
             if (Array.isArray(cpApp?.subscriptionScopes)) {
-                for (const scope of cpApp?.subscriptionScopes) {
+                for (const scope of cpApp.subscriptionScopes) {
                     subscriptionScopes.push(scope.key);
                 }
             }

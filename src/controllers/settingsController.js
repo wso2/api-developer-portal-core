@@ -19,7 +19,6 @@ const { renderGivenTemplate, toTemplateProfile } = require('../utils/util');
 const fs = require('fs');
 const path = require('path');
 const logger = require('../config/logger');
-const { logUserAction } = require('../middlewares/auditLogger');
 const adminDao = require('../dao/admin');
 const IdentityProviderDTO = require("../dto/identityProvider");
 const config = require(process.cwd() + '/config.json');

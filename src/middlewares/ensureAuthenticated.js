@@ -531,11 +531,6 @@ const enforceAPIKey = (req, res, next) => {
     return next();
 };
 
-function getNestedValue(obj, path) {
-    return path.split('.').reduce((acc, key) => acc?.[key], obj);
-}
-
-
 module.exports = {
     ensureAuthenticated,
     validateAuthentication,
