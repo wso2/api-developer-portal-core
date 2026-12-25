@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2024, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,7 +11,7 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
@@ -956,7 +956,12 @@ const loadDocument = async (req, res) => {
                 };
                 templateContent.showPlatformApiKeysNav = await shouldShowPlatformApiKeysNav(req, metaForNav, null);
                 templateContent.showMcpSubscriptionsNav = shouldShowMcpSubscriptionsNav(apiMetadata[0]);
-                html = await renderTemplateFromAPI(templateContent, orgID, orgName, "pages/docs", viewName);
+                // The document named in the URL, already rendered by registerPartials.
+                const documentHtml = req.apiDocHtml;
+                const runtimeOptions = typeof documentHtml === 'string'
+                    ? { partials: { [constants.FILE_NAME.API_DOC_PARTIAL_NAME]: () => documentHtml } }
+                    : undefined;
+                html = await renderTemplateFromAPI(templateContent, orgID, orgName, "pages/docs", viewName, runtimeOptions);
             } catch (error) {
                 const templateContent = {
                     devportalMode: devportalMode,

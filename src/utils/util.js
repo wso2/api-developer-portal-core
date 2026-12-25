@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2024, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,7 +11,7 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
@@ -26,6 +26,7 @@ const adminDao = require('../dao/admin');
 const constants = require('../utils/constants');
 const { validateScripts } = require('./scriptValidation');
 const { toTemplateProfile } = require('./templateProfile');
+const { renderStoredTemplate } = require('./storedTemplates');
 const unzipper = require('unzipper');
 const axios = require('axios');
 const qs = require('qs');
@@ -136,6 +137,27 @@ async function renderTemplateFromAPI(templateContent, orgID, orgName, filePath, 
 
 }
 
+/*
+ * Registers the partial that holds the content of a text page (Markdown, llms.txt). The
+ * default one is used when the organization has none stored, or it cannot be rendered.
+ */
+function registerTextPartial(name, stored, defaultPath) {
+    const defaultSource = fs.readFileSync(path.join(process.cwd(), filePrefix + defaultPath), constants.CHARSET_UTF8);
+    if (!stored) {
+        Handlebars.registerPartial(name, defaultSource);
+        return;
+    }
+    const source = stored.FILE_CONTENT.toString(constants.CHARSET_UTF8);
+    Handlebars.registerPartial(name, (context) => {
+        try {
+            return renderStoredTemplate(source, context);
+        } catch (error) {
+            logger.warn('Stored text template could not be rendered, using the default one', { partial: name, error: error.message });
+            return Handlebars.compile(defaultSource)(context);
+        }
+    });
+}
+
 async function renderLlmsTxt(templateContent, orgID, viewName) {
 
     const dbPartial = await adminDao.getOrgContent({
@@ -144,13 +166,7 @@ async function renderLlmsTxt(templateContent, orgID, viewName) {
         viewName: viewName,
         fileName: 'llms-txt.hbs'
     });
-    const partialSource = dbPartial
-        ? dbPartial.FILE_CONTENT.toString(constants.CHARSET_UTF8)
-        : fs.readFileSync(
-            path.join(process.cwd(), filePrefix + 'pages/llms-txt/partials/llms-txt.hbs'),
-            constants.CHARSET_UTF8
-        );
-    Handlebars.registerPartial('llms-txt', partialSource);
+    registerTextPartial('llms-txt', dbPartial, 'pages/llms-txt/partials/llms-txt.hbs');
 
     const pageSource = fs.readFileSync(
         path.join(process.cwd(), filePrefix + 'pages/llms-txt/page.hbs'),
@@ -168,13 +184,7 @@ async function renderMarkdownTemplateFromAPI(templateContent, orgID, filePath, v
         viewName: viewName,
         fileName: partialName + '.hbs'
     });
-    const partialSource = dbPartial
-        ? dbPartial.FILE_CONTENT.toString(constants.CHARSET_UTF8)
-        : fs.readFileSync(
-            path.join(process.cwd(), filePrefix + filePath + '/partials/' + partialName + '.hbs'),
-            constants.CHARSET_UTF8
-        );
-    Handlebars.registerPartial(partialName, partialSource);
+    registerTextPartial(partialName, dbPartial, filePath + '/partials/' + partialName + '.hbs');
 
     const pageSource = fs.readFileSync(
         path.join(process.cwd(), filePrefix + filePath + '/page-md.hbs'),
@@ -183,19 +193,29 @@ async function renderMarkdownTemplateFromAPI(templateContent, orgID, filePath, v
     return Handlebars.compile(pageSource)(templateContent);
 }
 
+/*
+ * Renders a page from the portal inside the given layout, which can be the organization's
+ * stored one. The default layout is used when that one cannot be rendered.
+ */
 async function renderGivenTemplate(templatePage, layoutPage, templateContent) {
 
     const template = Handlebars.compile(templatePage.toString());
-    const layout = Handlebars.compile(layoutPage.toString());
     const showApiWorkflowsNav = config.features?.apiWorkflows?.enabled === true;
     const profile = toTemplateProfile(templateContent.profile);
     const enrichedContent = { ...templateContent, profile, showApiWorkflowsNav };
-    return layout({
+    const layoutContent = {
         body: template(enrichedContent),
         portalConfigs: config.portalConfigs,
         profile,
         showApiWorkflowsNav,
-    });
+    };
+    try {
+        return renderStoredTemplate(layoutPage.toString(), layoutContent);
+    } catch (error) {
+        logger.warn('Layout could not be rendered, using the default one', { error: error.message });
+        const defaultLayout = fs.readFileSync(path.join(process.cwd(), filePrefix + 'layout/main.hbs'), constants.CHARSET_UTF8);
+        return Handlebars.compile(defaultLayout)(layoutContent);
+    }
 }
 
 function getErrors(errors) {

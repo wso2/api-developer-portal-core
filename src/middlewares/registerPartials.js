@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2024, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,7 +11,7 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
@@ -25,6 +25,7 @@ const apiDao = require('../dao/apiMetadata');
 const constants = require('../utils/constants');
 const apiMetadataService = require('../services/apiMetadataService');
 const util = require('../utils/util');
+const { renderStoredTemplate } = require('../utils/storedTemplates');
 const { validationResult } = require('express-validator');
 const logger = require('../config/logger');
 const filePrefix = config.pathToContent;
@@ -68,7 +69,7 @@ const registerPartials = async (req, res, next) => {
           await registerPartialsFromAPI(req);
           //register doc page partials
           if (req.originalUrl.includes(constants.ROUTE.API_DOCS_PATH) && req.params.docType && req.params.docName) {
-            await registerDocsPageContent(req, orgID, {});
+            await registerDocsPageContent(req, orgID);
           } else if (req.originalUrl.includes(constants.ROUTE.API_LANDING_PAGE_PATH)) {
             await registerAPILandingContent(req, orgID);
           }
@@ -167,17 +168,40 @@ const registerPartialsFromAPI = async (req) => {
   });
   Object.keys(partialObject).forEach((partialName) => {
     if (constants.CUSTOMIZABLE_FILES.includes(partialName)) {
-      hbs.handlebars.registerPartial(partialName, partialObject[partialName]);
+      hbs.handlebars.registerPartial(partialName, storedPartial(partialName, partialObject[partialName], { orgID, viewName }));
     }
   });
 };
+
+// Where the default version of a stored page partial is.
+const DEFAULT_PARTIAL_DIRS = ['partials', 'pages/home/partials', 'pages/api-landing/partials', 'pages/apis/partials'];
+
+/*
+ * A stored theme partial, as a function that renders it. The default partial is shown when
+ * the stored one cannot be rendered.
+ */
+function storedPartial(name, source, details) {
+  return (context) => {
+    try {
+      return renderStoredTemplate(source, context);
+    } catch (error) {
+      logger.warn('Stored theme partial could not be rendered, using the default one', {
+        ...details, partial: name, error: error.message
+      });
+      const file = DEFAULT_PARTIAL_DIRS
+        .map((dir) => path.join(process.cwd(), 'src/defaultContent', dir, name + '.hbs'))
+        .find((candidate) => fs.existsSync(candidate));
+      return file ? hbs.handlebars.compile(fs.readFileSync(file, constants.CHARSET_UTF8))(context) : '';
+    }
+  };
+}
 
 /*
  * Renders the API's own landing page HTML (`api-content.hbs`), if it has one, and
  * leaves the result on `req.apiLandingContentHtml` for the controller to render as
  * the `api-content` partial.
  *
- * The HTML is cleaned up after the template is compiled. It is kept on the request rather than
+ * The HTML is cleaned up after the template is rendered. It is kept on the request rather than
  * registered as a global partial: the partial registry is shared by every request
  * and organization, so a concurrent request could otherwise render this API's
  * content, or have its own content rendered here.
@@ -210,41 +234,37 @@ async function registerAPILandingContent(req, orgID) {
   let additionalAPIContentResponse = await apiDao.getAPIFile(constants.FILE_NAME.API_HBS_CONTENT_FILE_NAME, constants.DOC_TYPES.API_LANDING, orgID, apiID);
   if (additionalAPIContentResponse !== null) {
     const additionalAPIContent = additionalAPIContentResponse.API_FILE.toString("utf8");
-    const renderedHtml = additionalAPIContent ? hbs.handlebars.compile(additionalAPIContent)({
-      apiContent: markdownHtml,
-      apiMetadata: metaData
-    }) : "";
-    req.apiLandingContentHtml = sanitizeLandingHTML(renderedHtml);
+    try {
+      req.apiLandingContentHtml = sanitizeLandingHTML(renderStoredTemplate(additionalAPIContent, {
+        apiContent: markdownHtml,
+        apiMetadata: metaData
+      }));
+    } catch (error) {
+      logger.warn('API landing content could not be rendered', { orgID, apiID, error: error.message });
+      req.apiLandingContentHtml = "";
+    }
   }
 
 }
 
-async function registerDocsPageContent(req, orgID, partialObject) {
+/*
+ * Renders the API document named in the URL and leaves the HTML on `req.apiDocHtml` for the
+ * controller to show as the `api-doc` partial, so text such as {{token}} in a document
+ * shows as written.
+ */
+async function registerDocsPageContent(req, orgID) {
 
-  const { orgName, apiHandle, viewName, docType, docName } = req.params;
+  const { apiHandle, docType, docName } = req.params;
   const apiID = await apiDao.getAPIId(orgID, apiHandle);
-  let markdownHtml = "";
   const docContentResponse = await apiDao.getAPIDocByName(constants.DOC_TYPES.DOC_ID + docType, docName + ".md", orgID, apiID);
-  if (docContentResponse !== null) {
-    const markdownContent = docContentResponse.API_FILE.toString("utf8");
-    markdownHtml = markdownContent ? renderMarkdown(markdownContent) : "";
-    partialObject[constants.FILE_NAME.API_DOC_PARTIAL_NAME] = hbs.handlebars.partials[constants.FILE_NAME.API_DOC_PARTIAL_NAME];
+  if (docContentResponse === null) {
+    throw new Error('API document not found');
   }
-  const apiMetadata = await apiDao.getAPIMetadata(orgID, apiID);
-  let apiType = apiMetadata[0].dataValues.API_TYPE;
-  let baseUrl;
-
-  if (apiType === constants.API_TYPE.MCP) {
-    baseUrl = '/' + orgName + '/views/' + viewName + "/mcp/" + apiHandle;
-  } else {
-    baseUrl = '/' + orgName + '/views/' + viewName + "/api/" + apiHandle;
-  }
-
-  hbs.handlebars.partials[constants.FILE_NAME.API_DOC_PARTIAL_NAME] = hbs.handlebars.compile(
-    partialObject[constants.FILE_NAME.API_DOC_PARTIAL_NAME])({
-      baseUrl: baseUrl,
-      apiMD: markdownHtml
-    });
+  const markdownContent = docContentResponse.API_FILE.toString("utf8");
+  const template = fs.readFileSync(path.join(process.cwd(), 'src/defaultContent/pages/docs/partials/api-doc.hbs'), constants.CHARSET_UTF8);
+  req.apiDocHtml = hbs.handlebars.compile(template)({
+    apiMD: markdownContent ? renderMarkdown(markdownContent) : ""
+  });
 }
 
 async function registerPartialsFromFile(baseURL, dir, req) {
