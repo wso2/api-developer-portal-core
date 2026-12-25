@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2024, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,11 +11,10 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
-/* eslint-disable no-undef */
 const { Sequelize } = require("sequelize");
 const sequelize = require("../db/sequelize");
 const apiDao = require("../dao/apiMetadata");
@@ -959,7 +958,7 @@ const getAPIFile = async (req, res) => {
     const apiFileName = req.query.fileName;
     const type = req.query.type;
     if (!orgId || !apiId || !apiFileName || !type) {
-        throw new Sequelize.ValidationError("Missing or Invalid fields in the request payload");
+        return res.status(400).send('Missing required parameters: type and fileName');
     }
     let apiFileResponse = "";
     let apiFile;
@@ -979,15 +978,12 @@ const getAPIFile = async (req, res) => {
             } else {
                 contentType = util.retrieveContentType(apiFileName, constants.IMAGE);
             }
-            if (apiFileResponse) {
-                // Binary assets are sent as-is; when the stored file is a link,
-                // `apiFile` holds the decoded URL text and is sent as text.
-                return util.sendAsset(res, apiFileName, contentType,
-                    Buffer.isBuffer(apiFile) ? apiFile : String(apiFile ?? ''));
-            } else {
-                res.status(404).send("API File not found");
-            }
+            // Binary assets are sent as-is; when the stored file is a link,
+            // `apiFile` holds the decoded URL text and is sent as text.
+            return util.sendAsset(res, apiFileName, contentType,
+                Buffer.isBuffer(apiFile) ? apiFile : String(apiFile ?? ''));
         }
+        return res.status(404).send("API File not found");
     } catch (error) {
         logger.error('API content retrieval failed', {
             error: error.message,
@@ -1438,12 +1434,12 @@ const getOrgLabels = async (orgId) => {
         const labels = await apiDao.getLabels(orgId);
         return labels.map((label) => new LabelDTO(label));
     } catch (error) {
-        logger.error('label update error failed', {
+        logger.error('label retrieve error failed', {
             error: error.message,
             stack: error.stack,
             orgId
         });
-        util.handleError(res, error);
+        throw error;
     }
 }
 

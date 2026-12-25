@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2024, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,11 +11,10 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
-/* eslint-disable no-undef */
 const adminService = require('../services/adminService');
 const adminDao = require('../dao/admin');
 const util = require('../utils/util');
@@ -71,6 +70,7 @@ const getOrgContent = async (req, res) => {
                 return util.sendAsset(res, asset.FILE_NAME, contentType,
                     Buffer.isBuffer(asset.FILE_CONTENT) ? asset.FILE_CONTENT : String(asset.FILE_CONTENT ?? ''));
             }
+            return res.status(404).send('File not found');
         } else if (req.params.fileType) {
             const assets = await adminService.getOrgContent(req.params.orgId, req.params.name, req.params.fileType);
             const results = [];
