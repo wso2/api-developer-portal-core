@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2026, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -21,6 +21,8 @@ const mcpRegistryService = require('../services/mcpRegistryService');
 const { enforceSecuirty } = require('../middlewares/ensureAuthenticated');
 const constants = require('../utils/constants');
 
+const PUBLISHING = { adminOnly: true };
+
 router.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'GET');
@@ -35,11 +37,11 @@ router.get('/v0.1/servers', mcpRegistryService.listServers);
 router.get('/v0.1/servers/:serverName/versions', mcpRegistryService.listVersions);
 router.get('/v0.1/servers/:serverName/versions/:version', mcpRegistryService.getVersion);
 
-// Publishing endpoints (API key or session auth — same as all other devportal write routes)
-router.post('/v0.1/publish', enforceSecuirty(constants.SCOPES.DEVELOPER), mcpRegistryService.publishServer);
-router.put('/v0.1/servers/:serverName/versions/:version', enforceSecuirty(constants.SCOPES.DEVELOPER), mcpRegistryService.updateVersion);
-router.delete('/v0.1/servers/:serverName/versions/:version', enforceSecuirty(constants.SCOPES.DEVELOPER), mcpRegistryService.deleteVersion);
-router.patch('/v0.1/servers/:serverName/versions/:version/status', enforceSecuirty(constants.SCOPES.DEVELOPER), mcpRegistryService.updateVersionStatus);
-router.patch('/v0.1/servers/:serverName/status', enforceSecuirty(constants.SCOPES.DEVELOPER), mcpRegistryService.updateAllVersionsStatus);
+// Publishing endpoints (API key or token clients, or an admin who is signed in)
+router.post('/v0.1/publish', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), mcpRegistryService.publishServer);
+router.put('/v0.1/servers/:serverName/versions/:version', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), mcpRegistryService.updateVersion);
+router.delete('/v0.1/servers/:serverName/versions/:version', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), mcpRegistryService.deleteVersion);
+router.patch('/v0.1/servers/:serverName/versions/:version/status', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), mcpRegistryService.updateVersionStatus);
+router.patch('/v0.1/servers/:serverName/status', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), mcpRegistryService.updateAllVersionsStatus);
 
 module.exports = router;
