@@ -1,8 +1,7 @@
-/* eslint-disable no-undef */
 /*
- * Copyright (c) 2024, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -12,7 +11,7 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
@@ -30,11 +29,9 @@ const { Sequelize } = require("sequelize");
 const adminService = require('../services/adminService');
 const apiDao = require('../dao/apiMetadata');
 const { trackAppCreationStart, trackAppCreationEnd, trackAppDeletion, trackGenerateKey } = require('../utils/telemetry');
-const fs = require('fs');
 const yaml = require('js-yaml');
 const { ImportedApplicationDTO, ApplicationKey } = require('../dto/importedApplication');
 const { CustomError } = require('../utils/errors/customErrors');
-const { APIMetadata, APILabels } = require('../models/apiMetadata');
 const sequelize = require('../db/sequelize');
 const monetizationService = require('../services/monetizationService');
 const { createSubscriptionValidator, getRequestUserId } = require('../services/subscriptionValidation');
@@ -294,7 +291,7 @@ const generateAPIKeys = async (req, res) => {
                 sharedToken: false,
                 tokenType: constants.TOKEN_TYPES.API_KEY
             }
-            let applicationKeyMappingPortal = await sequelize.transaction({ timeout: 60000 }, async (t) => {
+            await sequelize.transaction({ timeout: 60000 }, async (t) => {
                 return await adminDao.createApplicationKeyMapping(appKeyMappping, t);
             });
 
@@ -641,7 +638,7 @@ const importApplications = async (req, res) => {
                         const applicationKey = new ApplicationKey(keyEntry);
                         // Use keyEntry data for creating application-key mapping
                         try {
-                            const createdKeyMapping = await adminService.createAppKeyMappingOnBehalfOfUser(
+                            await adminService.createAppKeyMappingOnBehalfOfUser(
                                 controlPlaneApplication.applicationId,
                                 keyManager,
                                 applicationKey.consumerKey,

@@ -15,7 +15,6 @@
  * specific language governing permissions and limitations
  * under the License.
  */
-/* eslint-disable no-undef */
 
 /**
  * Gets the application ID from the drawer's data attribute
@@ -1097,8 +1096,6 @@ function cancelSDKGeneration() {
     hideSDKGenerationLoading();
     
     if (window.currentSDKJobId) {
-        const orgName = window.location.pathname.split('/')[1];
-        const viewName = window.location.pathname.split('/')[3];
         const applicationId = window.location.pathname.split('/')[5];
         const cancelUrl = `/devportal/applications/${applicationId}/sdk/cancel/${window.currentSDKJobId}`;
         
