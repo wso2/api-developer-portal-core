@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2024, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,7 +11,7 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
@@ -22,6 +22,7 @@ const passport = require('passport');
 const session = require('express-session');
 const pgSession = require('connect-pg-simple')(session);
 const { Pool } = require('pg');
+const crypto = require('crypto');
 const path = require('path');
 const http = require('http');
 const https = require('https');
@@ -54,8 +55,10 @@ const { v4: uuidv4 } = require('uuid');
 
 const lock = new AsyncLock();
 const app = express();
-// const secret = crypto.randomBytes(64).toString('hex');
-const sessionSecret = 'my-secret';
+// Every instance needs the same value. Without a configured one, it is derived from the
+// database secret, which all instances of a deployment share.
+const sessionSecret = secretConf.sessionSecret
+    || crypto.createHmac('sha256', String(secretConf.dbSecret)).update('devportal-session').digest('hex');
 const filePrefix = config.pathToContent;
 
 const SERVER_ID = uuidv4();
@@ -125,8 +128,12 @@ app.use(session({
     secret: sessionSecret,
     resave: false,
     saveUninitialized: true,
+    // The proxy in front reports whether the visitor's connection is HTTPS.
+    proxy: true,
     cookie: {
-        secure: false,
+        secure: 'auto',
+        httpOnly: true,
+        sameSite: 'lax',
         maxAge: 60 * 60 * 1000,
     },
 }));
