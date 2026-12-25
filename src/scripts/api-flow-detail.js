@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2026, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,7 +11,7 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
@@ -69,6 +69,34 @@ function renderMarkdownPreview(content) {
     }
 }
 
+// Text formatting that can stay in workflow descriptions: plain tags without attributes, and <https://...> links.
+const TEXT_FORMATTING = /^<(?:\/?(?:b|strong|i|em|u|s|del|ins|sub|sup|small|mark|kbd|code|pre|p|ul|ol|li|blockquote)\s*|br\s*\/?|https?:\/\/[^\s<>"']*)>/i;
+
+/**
+ * Shows any other HTML in a workflow as text. The viewer renders descriptions as Markdown
+ * with embedded HTML, so this goes over every text in the parsed specification.
+ */
+function showHtmlAsText(value) {
+    if (typeof value === 'string') {
+        return value.replace(/<(?=[a-z/!?])/gi, (bracket, index) => (TEXT_FORMATTING.test(value.slice(index)) ? bracket : '&lt;'));
+    }
+    if (Array.isArray(value)) {
+        return value.map(showHtmlAsText);
+    }
+    if (value && typeof value === 'object') {
+        return Object.fromEntries(Object.entries(value).map(([key, item]) => [showHtmlAsText(key), showHtmlAsText(item)]));
+    }
+    return value;
+}
+
+function parseSpec(content) {
+    try {
+        return JSON.parse(content);
+    } catch {
+        return window.jsyaml.load(content, { schema: window.jsyaml.JSON_SCHEMA });
+    }
+}
+
 /**
  * Initialise the Arazzo UI viewer with the given spec content
  */
@@ -85,7 +113,7 @@ function initArazzoUI(specContent) {
         if (window.ArazzoUI) {
             window.ArazzoUI({
                 dom_id: '#arazzoViewer',
-                document: specContent,
+                document: JSON.stringify(showHtmlAsText(parseSpec(specContent)), null, 2),
                 view: 'split'
             });
         } else {
@@ -134,7 +162,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = (document.querySelector('main').dataset.flowHandle || 'workflow') + '.txt';
+            a.download = (document.querySelector('main[data-flow-content-type]').dataset.flowHandle || 'workflow') + '.txt';
             a.click();
             URL.revokeObjectURL(url);
         });
@@ -152,7 +180,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     const specContent = document.getElementById('specContent').value.trim();
-    const contentType = document.querySelector('main').dataset.flowContentType;
+    const contentType = document.querySelector('main[data-flow-content-type]').dataset.flowContentType;
 
     if (contentType === 'MD') {
         renderMarkdownPreview(specContent);

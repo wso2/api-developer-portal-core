@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2025, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2025-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,10 +11,9 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
- *
  */
 const sequelize = require("../db/sequelize");
 const { CustomError } = require("../utils/errors/customErrors");
@@ -77,64 +76,6 @@ function extractExternalPriceId(policyRow) {
   if (!metadata) return null;
 
   return (metadata.external && metadata.external.priceId) || null;
-}
-
-function extractMoesifProductId(policyRow) {
-  const metadata = policyRow?.PRICING_METADATA;
-  if (!metadata) return null;
-
-  return (metadata.external && metadata.external.productId) || null;
-}
-
-/**
- * Calculate cost locally for tiered pricing models.
- * @param {number} usage - Total request/unit count
- * @param {Array} tiers - Sorted tier array [{startUnit, endUnit, unitPrice, flatPrice}]
- * @param {string} pricingModel - 'VOLUME_TIERS' or 'GRADUATED_TIERS'
- * @returns {number} Calculated cost
- */
-function calculateTieredCost(usage, tiers, pricingModel) {
-  if (!Array.isArray(tiers) || tiers.length === 0 || usage <= 0) return 0;
-
-  const sorted = [...tiers].sort(
-    (a, b) => (a.startUnit || 0) - (b.startUnit || 0),
-  );
-
-  if (pricingModel === "VOLUME_TIERS") {
-    // Volume: find the single tier the total usage falls into, apply that tier's rate to ALL units
-    for (const tier of sorted) {
-      const start = Number(tier.startUnit || 0);
-      const end = tier.endUnit != null ? Number(tier.endUnit) : Infinity;
-      if (usage >= start && usage <= end) {
-        const unitPrice = Number(tier.unitPrice || 0);
-        const flatPrice = Number(tier.flatPrice || 0);
-        return usage * unitPrice + flatPrice;
-      }
-    }
-    // Usage exceeds all tiers — use last tier
-    const last = sorted[sorted.length - 1];
-    return usage * Number(last.unitPrice || 0) + Number(last.flatPrice || 0);
-  }
-
-  if (pricingModel === "GRADUATED_TIERS") {
-    // Graduated: walk each tier, filling its bracket, summing cost per tier
-    let totalCost = 0;
-    let remaining = usage;
-    for (const tier of sorted) {
-      if (remaining <= 0) break;
-      const start = Number(tier.startUnit || 0);
-      const end = tier.endUnit != null ? Number(tier.endUnit) : Infinity;
-      const tierCapacity = end === Infinity ? remaining : end - start + 1;
-      const unitsInTier = Math.min(remaining, tierCapacity);
-      const unitPrice = Number(tier.unitPrice || 0);
-      const flatPrice = Number(tier.flatPrice || 0);
-      totalCost += unitsInTier * unitPrice + flatPrice;
-      remaining -= unitsInTier;
-    }
-    return totalCost;
-  }
-
-  return 0;
 }
 
 /**
@@ -909,7 +850,6 @@ async function getUserUsageData(
 
         try {
           const pricingModel = sub?.pricingModel || "FLAT";
-          const unitAmount = Number(sub?.unitAmount || 0);
           const flatAmount = Number(sub?.flatAmount || 0);
 
           let requests = 0;

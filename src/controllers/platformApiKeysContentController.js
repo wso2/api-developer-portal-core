@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2026, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -10,12 +10,11 @@
  *
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
- * "AS IS" BASIS, WITHOUT WARRANTIES OR ANY
- * KIND, either express or implied. See the License for the
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
-/* eslint-disable no-undef */
 const { renderTemplateFromAPI, renderTemplate, toTemplateProfile } = require('../utils/util');
 const config = require(process.cwd() + '/config.json');
 const logger = require('../config/logger');
@@ -23,6 +22,7 @@ const constants = require('../utils/constants');
 const adminDao = require('../dao/admin');
 const apiDao = require('../dao/apiMetadata');
 const util = require('../utils/util');
+const { getAPIAccess } = require('../services/apiVisibilityService');
 const apiMetadataService = require('../services/apiMetadataService');
 const { shouldShowPlatformApiKeysNav } = require('../services/platformApiKeysNavService');
 const { getSessionCsrfToken } = require('../middlewares/csrfProtection');
@@ -68,6 +68,15 @@ const loadAPIPlatformApiKeys = async (req, res) => {
             metaData = null;
         }
 
+        if (metaData && !(await getAPIAccess(req, orgDetails, metaData)).allowed) {
+            html = renderTemplate('../pages/error-page/page.hbs', "./src/defaultContent/" + 'layout/main.hbs', {
+                baseUrl: '/' + orgName + constants.ROUTE.VIEWS_PATH + viewName,
+                devportalMode: devportalMode,
+                errorMessage: constants.ERROR_MESSAGE.UNAUTHORIZED_API,
+                profile: req.isAuthenticated() ? toTemplateProfile(req.user) : null,
+            }, true);
+            return res.status(403).send(html);
+        }
         const showPlatformApiKeysNav = await shouldShowPlatformApiKeysNav(req, metaData, null);
         if (!showPlatformApiKeysNav) {
             const templateContent = {

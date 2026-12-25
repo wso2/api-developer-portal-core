@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2026, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,22 +11,10 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
-
-/**
- * Extract org and view names from the current URL
- * URL format: /orgName/views/viewName/api-flows
- */
-function getOrgAndViewFromURL() {
-    const pathParts = window.location.pathname.split('/').filter(p => p);
-    // Format: [orgName, views, viewName, api-flows]
-    const orgName = pathParts[0];
-    const viewName = pathParts[2];
-    return { orgName, viewName };
-}
 
 /**
  * Open the agent prompt modal using data already on the page
@@ -103,9 +91,10 @@ function showNotification(message, type = 'info') {
     notification.innerHTML = `
         <div class="notification-content">
             <i class="bi bi-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
-            <span>${message}</span>
+            <span></span>
         </div>
     `;
+    notification.querySelector('span').textContent = message;
 
     document.body.appendChild(notification);
 

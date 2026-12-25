@@ -1,4 +1,22 @@
 /*
+ * Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
+ *
+ * Choreo Labs licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+/*
  * The `profile` object page templates and theme partials receive.
  */
 const { test } = require('node:test');
@@ -81,12 +99,16 @@ test('server code does not hand req.user to templates as profile', () => {
 
 test('shared page renderers pass profile through toTemplateProfile', () => {
     const source = fs.readFileSync(path.join(SRC, 'utils', 'util.js'), 'utf8');
-    for (const name of ['renderTemplate', 'renderTemplateFromAPI', 'renderGivenTemplate']) {
+    const bodyOf = (name) => {
         const start = source.search(new RegExp(`^(async )?function ${name}\\(`, 'm'));
         assert.ok(start >= 0, name);
-        const end = source.indexOf('\n}\n', start);
-        const body = source.slice(start, end);
-        assert.match(body, /toTemplateProfile\(templateContent\.profile\)/, name);
-        assert.doesNotMatch(body, /profile: templateContent\.profile/, name);
+        return source.slice(start, source.indexOf('\n}\n', start));
+    };
+    // The renderers get their contexts from pageContexts, directly or through renderPortalPage.
+    assert.match(bodyOf('pageContexts'), /toTemplateProfile\(templateContent\.profile\)/);
+    assert.match(bodyOf('renderPortalPage'), /pageContexts\(templateContent\)/);
+    for (const name of ['renderTemplate', 'renderTemplateFromAPI', 'renderGivenTemplate']) {
+        assert.match(bodyOf(name), /pageContexts\(templateContent\)|renderPortalPage\(/, name);
+        assert.doesNotMatch(bodyOf(name), /profile: templateContent\.profile/, name);
     }
 });

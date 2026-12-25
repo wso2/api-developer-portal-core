@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2024, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,7 +11,7 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
@@ -44,6 +44,8 @@ const apiFlowService = require('../services/apiFlowService');
 // creating organizations are platform-level operations.
 const PLATFORM_ONLY = { platformOnly: true };
 const LOCK_ORG_IDENTITY = { lockOrgIdentity: true };
+// Publishing APIs, their content and plans: done by the control plane, or by an admin who is signed in.
+const PUBLISHING = { adminOnly: true };
 
 router.post('/organizations', enforceSecuirty(constants.SCOPES.ADMIN, PLATFORM_ONLY), adminService.createOrganization);
 router.get('/organizations', enforceSecuirty(constants.SCOPES.ADMIN, PLATFORM_ONLY), adminService.getOrganizations);
@@ -70,7 +72,7 @@ router.delete('/organizations/:orgId/provider', enforceSecuirty(constants.SCOPES
 
 router.post(
     '/organizations/:orgId/apis',
-    enforceSecuirty(constants.SCOPES.DEVELOPER),
+    enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING),
     multipartHandler.fields([
         {name: 'api', maxCount: 1},
         {name: 'apiDefinition', maxCount: 1},
@@ -82,7 +84,7 @@ router.get('/organizations/:orgId/apis/:apiId', enforceSecuirty(constants.SCOPES
 router.get('/organizations/:orgId/apis', enforceSecuirty(constants.SCOPES.DEVELOPER), apiMetadataService.getAllAPIMetadata);
 router.put(
     '/organizations/:orgId/apis/:apiId',
-    enforceSecuirty(constants.SCOPES.DEVELOPER),
+    enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING),
     multipartHandler.fields([
         {name: 'api', maxCount: 1},
         {name: 'apiDefinition', maxCount: 1},
@@ -90,29 +92,29 @@ router.put(
         {name: 'schemaDefinition', maxCount: 1},
     ]),
     apiMetadataService.updateAPIMetadata);
-router.delete('/organizations/:orgId/apis/:apiId', enforceSecuirty(constants.SCOPES.DEVELOPER), apiMetadataService.deleteAPIMetadata);
+router.delete('/organizations/:orgId/apis/:apiId', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), apiMetadataService.deleteAPIMetadata);
 
-router.post('/organizations/:orgId/subscription-policies', enforceSecuirty(constants.SCOPES.DEVELOPER), apiMetadataService.addSubscriptionPolicies);
+router.post('/organizations/:orgId/subscription-policies', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), apiMetadataService.addSubscriptionPolicies);
 router.get('/organizations/:orgId/subscription-policies/:policyID', enforceSecuirty(constants.SCOPES.DEVELOPER), apiMetadataService.getSubscriptionPolicy);
-router.put('/organizations/:orgId/subscription-policies', enforceSecuirty(constants.SCOPES.DEVELOPER), apiMetadataService.putSubscriptionPolicies);
-router.delete('/organizations/:orgId/subscription-policies/:policyName', enforceSecuirty(constants.SCOPES.DEVELOPER), apiMetadataService.deleteSubscriptionPolicy);
+router.put('/organizations/:orgId/subscription-policies', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), apiMetadataService.putSubscriptionPolicies);
+router.delete('/organizations/:orgId/subscription-policies/:policyName', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), apiMetadataService.deleteSubscriptionPolicy);
 
 const apiZip = multer({ dest: '/tmp' });
 // New /content routes (ZIP structure: web/ + docs/)
-router.post('/organizations/:orgId/apis/:apiId/content', enforceSecuirty(constants.SCOPES.DEVELOPER), apiZip.single('apiContent'), apiMetadataService.createAPIContent);
-router.put('/organizations/:orgId/apis/:apiId/content', enforceSecuirty(constants.SCOPES.DEVELOPER), apiZip.single('apiContent'), apiMetadataService.updateAPIContent);
+router.post('/organizations/:orgId/apis/:apiId/content', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), apiZip.single('apiContent'), apiMetadataService.createAPIContent);
+router.put('/organizations/:orgId/apis/:apiId/content', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), apiZip.single('apiContent'), apiMetadataService.updateAPIContent);
 router.get('/organizations/:orgId/apis/:apiId/content', apiMetadataService.getAPIFile);
-router.delete('/organizations/:orgId/apis/:apiId/content', enforceSecuirty(constants.SCOPES.DEVELOPER), apiMetadataService.deleteAPIFile);
+router.delete('/organizations/:orgId/apis/:apiId/content', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), apiMetadataService.deleteAPIFile);
 // Legacy /template routes (ZIP structure: {name}/content/ + images/ + documents/)
-router.post('/organizations/:orgId/apis/:apiId/template', enforceSecuirty(constants.SCOPES.DEVELOPER), apiZip.single('apiContent'), apiMetadataService.createAPITemplate);
-router.put('/organizations/:orgId/apis/:apiId/template', enforceSecuirty(constants.SCOPES.DEVELOPER), apiZip.single('apiContent'), apiMetadataService.updateAPITemplate);
+router.post('/organizations/:orgId/apis/:apiId/template', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), apiZip.single('apiContent'), apiMetadataService.createAPITemplate);
+router.put('/organizations/:orgId/apis/:apiId/template', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), apiZip.single('apiContent'), apiMetadataService.updateAPITemplate);
 router.get('/organizations/:orgId/apis/:apiId/template', apiMetadataService.getAPIFile);
-router.delete('/organizations/:orgId/apis/:apiId/template', enforceSecuirty(constants.SCOPES.DEVELOPER), apiMetadataService.deleteAPIFile);
+router.delete('/organizations/:orgId/apis/:apiId/template', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), apiMetadataService.deleteAPIFile);
 
 // S2S Applied APIS
 router.post(
     '/apis',
-    enforceSecuirty(constants.SCOPES.DEVELOPER),
+    enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING),
     multipartHandler.fields([
         {name: 'api', maxCount: 1},
         {name: 'apiDefinition', maxCount: 1},
@@ -123,7 +125,7 @@ router.post(
 router.get('/apis', enforceSecuirty(constants.SCOPES.DEVELOPER), apiMetadataService.getAllAPIMetadata); // s2s applied
 router.put(
     '/apis/:apiId',
-    enforceSecuirty(constants.SCOPES.DEVELOPER),
+    enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING),
     multipartHandler.fields([
         {name: 'api', maxCount: 1},
         {name: 'apiDefinition', maxCount: 1},
@@ -131,7 +133,7 @@ router.put(
         {name: 'schemaDefinition', maxCount: 1},
     ]),
     apiMetadataService.updateAPIMetadata); // s2s applied
-router.delete('/apis/:apiId', enforceSecuirty(constants.SCOPES.DEVELOPER), apiMetadataService.deleteAPIMetadata); // s2s applied
+router.delete('/apis/:apiId', enforceSecuirty(constants.SCOPES.DEVELOPER, PUBLISHING), apiMetadataService.deleteAPIMetadata); // s2s applied
 
 router.post('/organizations/:orgId/labels', enforceSecuirty(constants.SCOPES.ADMIN), apiMetadataService.createLabels);
 router.put('/organizations/:orgId/labels', enforceSecuirty(constants.SCOPES.ADMIN), apiMetadataService.updateLabel);

@@ -1,8 +1,7 @@
-/* eslint-disable no-undef */
 /*
- * Copyright (c) 2024, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -12,7 +11,7 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
@@ -68,11 +67,13 @@ async function authorizeOrgAccess(req, res, tokenClaims, options) {
  * @param {object} [routeOptions]
  * @param {boolean} [routeOptions.platformOnly] reserve the route for platform callers
  *        (API key, mTLS, config basic auth, or a config-defined super admin)
+ * @param {boolean} [routeOptions.adminOnly] signed-in users must be admins of the organization,
+ *        whatever the scope that token clients need
  * @param {boolean} [routeOptions.lockOrgIdentity] keep the organization's core fields
  *        unchanged on update (see orgAccess.LOCKED_ORG_FIELDS)
  */
 function enforceSecuirty(scope, routeOptions = {}) {
-    const options = { ...routeOptions, adminOnly: scope === constants.SCOPES.ADMIN };
+    const options = { ...routeOptions, adminOnly: routeOptions.adminOnly || scope === constants.SCOPES.ADMIN };
     return async function (req, res, next) {
         try {
             const rules = util.validateRequestParameters();
@@ -202,7 +203,6 @@ const ensureAuthenticated = async (req, res, next) => {
             adminRole = orgDetails.ADMIN_ROLE || adminRole;
             superAdminRole = orgDetails.SUPER_ADMIN_ROLE || superAdminRole;
             subscriberRole = orgDetails.SUBSCRIBER_ROLE || subscriberRole;
-            organizationClaimName = orgDetails.ORGANIZATION_CLAIM_NAME || config.orgIDClaim;
         }
         let role;
         logger.debug("Request authentication status", { isAuthenticated: req.isAuthenticated() });
@@ -483,6 +483,9 @@ async function refreshAccessToken(refreshToken) {
 
 const validateBasicAuth = async (basicHeader) => {
 
+    if (!basicHeader) {
+        return false;
+    }
     let valid = false;
     const base64Decoded = Buffer.from(basicHeader, 'base64').toString('utf-8');
     const separator = base64Decoded.indexOf(':');
@@ -527,11 +530,6 @@ const enforceAPIKey = (req, res, next) => {
     }
     return next();
 };
-
-function getNestedValue(obj, path) {
-    return path.split('.').reduce((acc, key) => acc?.[key], obj);
-}
-
 
 module.exports = {
     ensureAuthenticated,

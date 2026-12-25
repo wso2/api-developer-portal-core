@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2025, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2025-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,11 +11,10 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
-/* eslint-disable no-undef */
 
 /**
  * Gets the application ID from the drawer's data attribute
@@ -929,12 +928,14 @@ function showErrorNotification(message, title = 'SDK Generation Error') {
                 <i class="bi bi-exclamation-triangle-fill text-danger"></i>
             </div>
             <div class="flex-grow-1">
-                <div class="fw-bold mb-1">${title}</div>
-                <div class="error-message">${message}</div>
+                <div class="fw-bold mb-1"></div>
+                <div class="error-message"></div>
             </div>
             <button type="button" class="btn-close ms-2" onclick="closeErrorNotification(this)" aria-label="Close"></button>
         </div>
     `;
+    notification.querySelector('.fw-bold').textContent = title;
+    notification.querySelector('.error-message').textContent = message;
     
     // Add to page
     document.body.appendChild(notification);
@@ -992,12 +993,14 @@ function showWarningNotification(message, title = 'Warning') {
                 <i class="bi bi-exclamation-triangle-fill text-warning"></i>
             </div>
             <div class="flex-grow-1">
-                <div class="fw-bold mb-1">${title}</div>
-                <div class="warning-message">${message}</div>
+                <div class="fw-bold mb-1"></div>
+                <div class="warning-message"></div>
             </div>
             <button type="button" class="btn-close ms-2" onclick="closeWarningNotification(this)" aria-label="Close"></button>
         </div>
     `;
+    notification.querySelector('.fw-bold').textContent = title;
+    notification.querySelector('.warning-message').textContent = message;
     
     document.body.appendChild(notification);
     
@@ -1093,8 +1096,6 @@ function cancelSDKGeneration() {
     hideSDKGenerationLoading();
     
     if (window.currentSDKJobId) {
-        const orgName = window.location.pathname.split('/')[1];
-        const viewName = window.location.pathname.split('/')[3];
         const applicationId = window.location.pathname.split('/')[5];
         const cancelUrl = `/devportal/applications/${applicationId}/sdk/cancel/${window.currentSDKJobId}`;
         

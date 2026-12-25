@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2024, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2024-2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,18 +11,17 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
-/* eslint-disable no-undef */
 const { renderTemplate, renderGivenTemplate, loadLayoutFromAPI, invokeApiRequest, toTemplateProfile } = require('../utils/util');
 const config = require(process.cwd() + '/config');
 const logger = require('../config/logger');
-const { logUserAction } = require('../middlewares/auditLogger');
 const constants = require('../utils/constants');
 const path = require('path');
 const fs = require('fs');
+const { filterVisibleAPIs } = require('../services/apiVisibilityService');
 const adminDao = require('../dao/admin');
 const apiMetadata = require('../dao/apiMetadata');
 const util = require('../utils/util');
@@ -61,7 +60,8 @@ const buildProfile = (req) => {
  * Keeps loadApplication / loadApplicationKeys lean and avoids drift between the two.
  */
 const loadApplicationData = async (req, orgName, applicationId, viewName) => {
-    const orgID = await orgIDValue(orgName);
+    const orgDetails = await adminDao.getOrganization(orgName);
+    const orgID = orgDetails.ORG_ID;
 
     let groupList = [];
     if (req.query.groups) {
@@ -78,9 +78,9 @@ const loadApplicationData = async (req, orgName, applicationId, viewName) => {
     const allAPIs = await apiMetadata.getAllAPIMetadata(orgID, groupList, viewName);
 
     const subscribedAPIIds = new Set(filteredSubAPIs.map(api => api.API_ID));
-    const nonSubscribedAPIs = allAPIs
+    const nonSubscribedAPIs = await filterVisibleAPIs(req, orgDetails, allAPIs
         .filter(api => !subscribedAPIIds.has(api.API_ID) && api.DP_SUBSCRIPTION_POLICies.length > 0)
-        .map(api => new APIDTO(api));
+        .map(api => new APIDTO(api)));
 
     const userID = req[constants.USER_ID]
     const applicationList = await adminService.getApplicationKeyMap(orgID, applicationId, userID);
@@ -809,30 +809,6 @@ async function getApplicationKeys(applicationList, req) {
     }
 }
 
-async function getAllAPIs(req) {
-    try {
-        return await util.invokeApiRequest(req, 'GET', `${controlPlaneUrl}/apis`);
-    } catch (error) {
-        logger.error("Error occurred while loading APIs", {
-            error: error.message,
-            stack: error.stack
-        });
-        throw error;
-    }
-}
-
-const getSubscribedApis = async (req, appId) => {
-    try {
-        return await util.invokeApiRequest(req, 'GET', `${controlPlaneUrl}/subscriptions?applicationId=${appId}`);
-    } catch (error) {
-        logger.error("Error occurred while loading subscriptions", {
-            applicationId: appId,
-            error: error.message,
-            stack: error.stack
-        });
-        throw error;
-    }
-}
 async function getMockApplication() {
     const mockApplicationMetaDataPath = path.join(process.cwd(), filePrefix + '../mock/Applications/DefaultApplication', 'DefaultApplication.json');
     const mockApplicationMetaData = JSON.parse(fs.readFileSync(mockApplicationMetaDataPath, 'utf-8'));
