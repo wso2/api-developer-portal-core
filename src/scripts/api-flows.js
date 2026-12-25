@@ -1,5 +1,21 @@
-/* eslint-disable no-undef */
-/* eslint-disable no-unused-vars */
+/*
+ * Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
+ *
+ * Choreo Labs licenses this file to you under the Apache License,
+ * Version 2.0 (the "License"); you may not use this file except
+ * in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
 
 // ─────────────────────────────────────────────
 // Data Initialization
@@ -1163,7 +1179,7 @@ function renderApiCards(query) {
         const disabledTooltip = isDisabled
             ? `<span class="af-api-card-tooltip">This API is not AI ready and cannot be selected for an AI-visible workflow</span>`
             : '';
-        const docsUrl = `/${orgHandle}/views/${viewName}/api/${cb.dataset.apiHandle}.md`;
+        const docsUrl = `/${orgHandle}/views/${viewName}/api/${encodeURIComponent(cb.dataset.apiHandle)}.md`;
         const extLink = isAgentReady
             ? `<a class="af-api-card-ext-link" href="${docsUrl}" target="_blank" rel="noopener"
                   title="Open API docs" aria-label="Open ${sanitizeInput(cb.dataset.apiName)} docs in new tab">
@@ -1172,7 +1188,7 @@ function renderApiCards(query) {
             : '';
         return `
             <div class="af-api-card${isSelected ? ' af-api-card--selected' : ''}${isDisabled ? ' af-api-card--disabled' : ''}"
-                 data-api-id="${cb.value}" role="button" tabindex="${isDisabled ? -1 : 0}"
+                 data-api-id="${sanitizeInput(cb.value)}" role="button" tabindex="${isDisabled ? -1 : 0}"
                  aria-pressed="${isSelected}" aria-disabled="${isDisabled}">
                 ${disabledTooltip}
                 <div class="af-api-card-check">
@@ -1631,9 +1647,7 @@ function copyFieldPrompt() {
 }
 
 function sanitizeInput(input) {
-    const div = document.createElement('div');
-    div.appendChild(document.createTextNode(String(input)));
-    return div.innerHTML;
+    return String(input).replace(/[&<>"'`]/g, (character) => `&#${character.charCodeAt(0)};`);
 }
 
 // ─────────────────────────────────────────────
