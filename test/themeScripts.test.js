@@ -128,3 +128,23 @@ test('the console theme passes validateScripts', { skip: !process.env.CONSOLE_TH
     });
     assertAccepted(walk(process.env.CONSOLE_THEME_DIR), 'console theme templates');
 });
+
+test('rendered markup: a handler with two possible values passes with either', () => {
+    const button = (status) => `<button onclick="togglePlatformSubscriptionStatus('o1', 's1', '${status}')">x</button>`;
+    for (const status of ['ACTIVE', 'INACTIVE']) {
+        assert.doesNotThrow(() => util.validateRenderedMarkup(button(status)), status);
+    }
+    for (const status of ['', 'INACTIVEACTIVE', 'OTHER']) {
+        assert.throws(() => util.validateRenderedMarkup(button(status)), undefined, status);
+    }
+});
+
+test('rendered markup: a JSON data block passes with any data, other scripts do not', () => {
+    const block = (data) => `<script id="existing-subs-data" type="application/json">${data}</script>`;
+    for (const data of ['', '[]', '[{"subscriptionId":"s1","plan":"Gold (new)"}]']) {
+        assert.doesNotThrow(() => util.validateRenderedMarkup(block(data)), data);
+    }
+    assert.throws(() => util.validateRenderedMarkup('<script id="existing-subs-data">[]</script>'));
+    assert.throws(() => util.validateRenderedMarkup(block('[]').replace('existing-subs-data', 'other-data')));
+    assert.throws(() => util.validateRenderedMarkup('<script type="application/json" id="homeDiscoverData">{"baseUrl":"a","b":"c"}</script>'));
+});

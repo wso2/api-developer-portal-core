@@ -1,7 +1,7 @@
 /*
- * Copyright (c) 2026, WSO2 LLC. (http://www.wso2.com) All Rights Reserved.
+ * Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
  *
- * WSO2 LLC. licenses this file to you under the Apache License,
+ * Choreo Labs licenses this file to you under the Apache License,
  * Version 2.0 (the "License"); you may not use this file except
  * in compliance with the License.
  * You may obtain a copy of the License at
@@ -11,7 +11,7 @@
  * Unless required by applicable law or agreed to in writing,
  * software distributed under the License is distributed on an
  * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied. See the License for the
+ * KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations
  * under the License.
  */
@@ -26,7 +26,7 @@ const { isOrgMember } = require('../middlewares/orgAccess');
 const config = require(process.cwd() + '/config.json');
 const fs = require('fs');
 const path = require('path');
-const Handlebars = require('handlebars');
+const { renderPortalTemplate } = require('../utils/templateEngine');
 const yaml = require('js-yaml');
 
 const resolveViewId = async (orgID, viewName) => {
@@ -354,7 +354,6 @@ const getWorkflowDetailMd = async (req, res) => {
 const generateWorkflowMarkdown = (arazoJson, apiFlow, orgName, viewName, sources = []) => {
     const templatePath = path.join(process.cwd(), 'src/defaultContent/pages/api-flows/workflow-markdown.hbs');
     const templateContent = fs.readFileSync(templatePath, 'utf8');
-    const template = Handlebars.compile(templateContent);
 
     const toEnvVarPrefix = (name) =>
         name.toUpperCase().replace(/[^A-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
@@ -376,13 +375,12 @@ const generateWorkflowMarkdown = (arazoJson, apiFlow, orgName, viewName, sources
         arazoJson: JSON.stringify(arazoJson, null, 2)
     };
 
-    return template(data);
+    return renderPortalTemplate(templateContent, data);
 };
 
 const generateWorkflowsListMarkdown = (apiFlows, orgName, viewName, hiddenWorkflowCount = 0) => {
     const templatePath = path.join(process.cwd(), 'src/defaultContent/pages/api-flows/workflows-list-markdown.hbs');
     const templateContent = fs.readFileSync(templatePath, 'utf8');
-    const template = Handlebars.compile(templateContent);
 
     const baseUrl = `/${orgName}/views/${viewName}`;
     const data = {
@@ -398,7 +396,7 @@ const generateWorkflowsListMarkdown = (apiFlows, orgName, viewName, hiddenWorkfl
         portalUrl: baseUrl,
     };
 
-    return template(data);
+    return renderPortalTemplate(templateContent, data);
 };
 
 const getAllPublishedFlowsMD = async (req, res) => {
