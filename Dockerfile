@@ -1,3 +1,19 @@
+# Copyright (c) 2025-2026, Choreo Labs LLC. (https://choreolabs.com).
+#
+# Choreo Labs licenses this file to you under the Apache License,
+# Version 2.0 (the "License"); you may not use this file except
+# in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
 # Node.js 22 (active LTS) on Debian Bookworm, pinned so a rebuild is reproducible.
 FROM node:22.23.4-bookworm-slim
 
@@ -19,7 +35,7 @@ RUN wget --version
 
 # The npm bundled with the base image ships tar 6.x, which the image scan flags as
 # critical. Upgrading npm replaces its bundled tar with a fixed version.
-RUN npm install -g npm@11.19.1 && npm --version
+RUN npm install -g npm@12.2.3 && npm --version
 
 # Set the working directory inside the container
 WORKDIR /app
