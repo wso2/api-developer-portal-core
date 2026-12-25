@@ -1675,7 +1675,8 @@ const loadAPIDefinitionRaw = async (req, res) => {
         }
 
         if (apiType === constants.API_TYPE.SOAP) {
-            res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+            // As text: a browser shows the definition instead of opening it as a page.
+            res.setHeader('Content-Type', 'text/plain; charset=utf-8');
             return res.status(200).send(typeof raw === 'string' ? raw : String(raw));
         }
 
