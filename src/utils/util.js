@@ -1072,22 +1072,6 @@ function resolveApiType(apiType) {
     return resolvedType;
 }
 
-function filterAllowedAPIs(searchResults, allowedAPIs) {
-
-    searchResults = searchResults.filter(api => {
-        const gatewayVendor = api?.apiInfo?.gatewayVendor || 'wso2';
-        if (constants.FEDERATED_GATEWAY_VENDORS.includes(gatewayVendor)) {
-            return true;
-        }
-        // MCP servers published via the registry have no referenceID – skip control plane check
-        if (api?.apiInfo?.apiType === constants.API_TYPE.MCP && !api.apiReferenceID) {
-            return true;
-        }
-        return allowedAPIs.some(allowedAPI => api.apiReferenceID === allowedAPI.id);
-    });
-    return searchResults;
-}
-
 const enforcePortalMode = async (req, res, next) => {
     const orgDetails = await adminDao.getOrganization(req.params.orgName);
     const portalMode = orgDetails.ORG_CONFIG?.devportalMode || constants.DEVPORTAL_MODE.DEFAULT;
@@ -1188,7 +1172,6 @@ module.exports = {
     readDocFiles,
     findFileByNameRecursive,
     unzipDirectory,
-    filterAllowedAPIs,
     enforcePortalMode,
     isAiDisabledForPortal,
     isImageFile,
